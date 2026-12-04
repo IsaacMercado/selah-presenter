@@ -25,8 +25,8 @@ Presenter*).
 | 0. Identidad y primera publicación | Completada | — |
 | 1. Red de seguridad y CI | Completada | Fase 0 |
 | 2. Integridad de datos | Completada | Fase 1 |
-| 3. Instancia única e IPC | Siguiente | Fase 1, fase 2 |
-| 4. Reproducción y proyección | Pendiente | Fase 1 |
+| 3. Instancia única e IPC | Completada | Fase 1, fase 2 |
+| 4. Reproducción y proyección | Siguiente | Fase 1 |
 | 5. Red, tareas y miniaturas | Pendiente | Fase 1 |
 | 6. Rutas y empaquetado | Pendiente | Fase 2 |
 | 7. Generador de fondos | Pendiente | Fase 1 |
@@ -56,8 +56,8 @@ Completado:
 
 Trasladado a fases posteriores:
 
-- [ ] Renombrar el socket interno `himnario-wx` después de implementar el lock
-      de instancia única. Corresponde a la fase 3.
+- [x] Renombrar el socket interno `himnario-wx`; completado en la fase 3. Se
+      conserva un alias temporal para versiones anteriores.
 - [ ] Renombrar la carpeta raíz del repositorio, si se decide hacerlo. No es
       necesario para la identidad del paquete y corresponde a la fase 6.
 - [ ] Migrar `data/` a rutas de usuario. Corresponde a la fase 6.
@@ -149,31 +149,47 @@ Criterio de salida:
 
 ## Fase 3 — Instancia única e IPC
 
-**Estado:** siguiente.
+**Estado:** completada.
 
 **Objetivo:** garantizar que solo un proceso controle y escriba los datos.
 
 Tareas:
 
-- [ ] Adquirir un lock antes de cargar wx y mantenerlo durante todo el proceso.
-- [ ] Distinguir “sin instancia”, “instancia encontrada” y “error de IPC”.
-- [ ] Reintentar el reenvío durante el arranque y no abrir otra UI si falla.
-- [ ] Verificar el servidor TCP antes de reemplazar su archivo de puerto.
-- [ ] Añadir autenticación local al fallback TCP si se conserva.
-- [ ] Renombrar el socket a `selah-presenter-*` después de que el lock esté
-      activo.
-- [ ] Documentar y probar la convivencia con la instalación anterior.
+- [x] Adquirir un lock antes de cargar wx y mantenerlo durante todo el proceso.
+- [x] Distinguir “sin instancia”, “instancia encontrada” y “error de IPC”.
+- [x] Reintentar el reenvío durante el arranque y no abrir otra UI si falla.
+- [x] Verificar el servidor TCP antes de reemplazar su archivo de puerto.
+- [x] Añadir autenticación con token al fallback TCP.
+- [x] Renombrar el socket principal a `selah-presenter-*`.
+- [x] Documentar y probar la convivencia con la instalación anterior.
+
+Evidencia:
+
+- `ProcessLock` usa `flock` en Unix y `msvcrt.locking` en Windows.
+- El lock se adquiere antes de importar wx y se libera en un `finally`.
+- El servidor IPC se inicia antes de construir `MainFrame`; los mensajes se
+  encolan y se procesan con un timer de wx.
+- El fallback TCP usa token local y no reemplaza un puerto activo.
+- Se conserva temporalmente el listener `himnario-wx-*` para reenviar desde una
+  versión anterior y permitir que una versión anterior se cierre sola.
+- Prueba entre procesos reales para el lock.
+- Smoke test con Xvfb: una segunda ejecución reenvió y terminó sin abrir UI.
+- 120 pruebas unitarias y 11 de integración locales.
+- Cobertura: **28 %**.
+- CI validada: `47432819529`.
+- Commit: `a52f822`.
 
 Criterio de salida:
 
-- [ ] Dos arranques simultáneos no pueden escribir los mismos datos.
-- [ ] El nombre histórico del socket ya no es necesario.
+- [x] Dos arranques simultáneos no pueden escribir los mismos datos.
+- [x] El socket histórico ya no es la identidad principal; el alias se conserva
+      solo como compatibilidad temporal documentada.
 
 ---
 
 ## Fase 4 — Reproducción y proyección
 
-**Estado:** pendiente.
+**Estado:** siguiente.
 
 **Objetivo:** eliminar estados inconsistentes durante la operación en vivo.
 

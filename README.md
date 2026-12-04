@@ -63,6 +63,12 @@ Al abrir un archivo con el programa (o al ejecutar
 `./scripts/uv run selah-presenter archivo.mp4`) se busca una instancia
 abierta; si existe, se le reenvía el pedido y el segundo proceso termina.
 
+Antes de cargar wx se adquiere un lock de proceso asociado a `data/` y se
+mantiene durante toda la vida de la aplicación. Si otra instancia todavía está
+arrancando, el segundo proceso reintenta el reenvío durante unos segundos. Si
+el lock está ocupado pero el canal no responde, se cierra sin abrir una segunda
+ventana ni escribir sobre los mismos datos.
+
 ```bash
 ./scripts/uv run selah-presenter                     # abre o levanta la ventana
 ./scripts/uv run selah-presenter video.mp4           # agrega el video al historial
@@ -70,12 +76,19 @@ abierta; si existe, se le reenvía el pedido y el segundo proceso termina.
 ./scripts/uv run selah-presenter lista.json          # carga la lista
 ```
 
-El canal es un socket local: `AF_UNIX` en el directorio temporal (Linux,
-macOS y Windows 10+) o, como respaldo, TCP en `127.0.0.1` con un archivo de
-puerto. Los mensajes son JSON por línea y se atienden en un hilo que luego pasa
-a la interfaz con `wx.CallAfter`. No se usan `wx.Server`/`wx.Client`: en Linux
-dependen de propiedades de X11 y en Windows de DDE, y están atados a una
-ventana.
+El canal principal es un socket `AF_UNIX` llamado `selah-presenter-<id>` en el
+directorio temporal (Linux, macOS y Windows 10+) o, como respaldo, TCP en
+`127.0.0.1` con archivo de puerto y token local. Los mensajes son JSON por línea.
+El servidor los encola antes de crear la interfaz y un timer de wx los procesa
+en el hilo principal.
+
+Durante la migración también se escucha el socket histórico `himnario-wx-<id>`
+y se detecta una versión anterior todavía abierta. Una instalación antigua no
+conoce el lock: si ambas versiones arrancan exactamente a la vez y la antigua
+gana la carrera antes de publicar su socket, pueden quedar dos procesos. La
+recomendación es cerrar la versión anterior antes de actualizar.
+No se usan `wx.Server`/`wx.Client`: en Linux dependen de propiedades de X11 y en
+Windows de DDE, y están atados a una ventana.
 
 ## Historial y reproducción
 
