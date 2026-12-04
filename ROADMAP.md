@@ -29,8 +29,8 @@ Presenter*).
 | 4. Reproducción y proyección | Completada | Fase 1 |
 | 5. Red, tareas y miniaturas | Completada | Fase 1 |
 | 6. Rutas y empaquetado | Completada | Fase 2 |
-| 7. Generador de fondos | Siguiente | Fase 1 |
-| 8. Arquitectura y testabilidad | Pendiente | Fase 4 |
+| 7. Generador de fondos | Completada | Fase 1 |
+| 8. Arquitectura y testabilidad | Siguiente | Fase 4 |
 | 9. Rendimiento medido | Pendiente | Fases 3, 4 y 5 |
 | 10. Funciones de producto | Pendiente | Fase 8 |
 
@@ -317,33 +317,52 @@ Criterio de salida:
 
 ## Fase 7 — Generador de fondos
 
-**Estado:** siguiente.
+**Estado:** completada.
 
 **Objetivo:** hacer determinista y atómica la generación de fondos.
 
 Tareas:
 
-- [ ] Corregir GLSL indefinido en `pow` y `smoothstep`.
-- [ ] Probar todas las escenas y paletas.
-- [ ] Verificar cierre del bucle y determinismo.
-- [ ] Validar valores finitos y rangos de CLI.
-- [ ] Añadir `--force` y evitar sobrescrituras accidentales.
-- [ ] Codificar a temporal y publicar el MP4 al finalizar.
-- [ ] Drenar stderr de ffmpeg y añadir timeout/cancelación.
-- [ ] Corregir o documentar el relleno de colores personalizados.
-- [ ] Aislar el monkeypatch de detección de libmpv.
+- [x] Corregir GLSL indefinido en `pow` y `smoothstep`.
+- [x] Probar todas las escenas y paletas.
+- [x] Verificar cierre del bucle y determinismo.
+- [x] Validar valores finitos y rangos de CLI.
+- [x] Añadir `--force` y evitar sobrescrituras accidentales.
+- [x] Codificar a temporal y publicar el MP4/PNG al finalizar.
+- [x] Drenar stderr de ffmpeg y añadir timeout/cancelación.
+- [x] Corregir el relleno de colores personalizados.
+- [x] Aislar el monkeypatch de detección de libmpv.
+
+Evidencia:
+
+- Se eliminaron `pow()` con base negativa y los `smoothstep()` invertidos.
+- Todas las combinaciones de escena y paleta renderizan de forma determinista
+  y con movimiento.
+- La CLI valida tamaño, FPS, duración, CRF, preset, zoom, detalle, safe,
+  vignette, grain, timeout y valores no finitos.
+- Los nombres de salida incluyen los parámetros relevantes.
+- Sin `--force`, un archivo existente no se sobrescribe.
+- ffmpeg escribe en temporales; MP4 y PNG se publican solo al completar.
+- stderr se redirige a un archivo, evitando bloqueos por pipe.
+- Un timeout, cancelación o excepción mata ffmpeg y conserva el destino previo.
+- La detección de libmpv restaura `find_library` y `LD_LIBRARY_PATH`.
+- Smoke real: video de 64×36 generado con bucle `x0.84 ok`.
+- 170 pruebas unitarias y 15 de integración locales.
+- Cobertura: **42 %**.
+- CI validada: `47442474842`.
+- Commit: `ebf967e`.
 
 Criterio de salida:
 
-- [ ] Un fallo de ffmpeg no deja un MP4 parcial en el destino.
-- [ ] Todas las escenas pasan las pruebas de bucle y determinismo.
-- [ ] La CLI rechaza configuraciones inválidas o peligrosas.
+- [x] Un fallo de ffmpeg no deja un MP4 parcial en el destino.
+- [x] Todas las escenas pasan las pruebas de bucle y determinismo.
+- [x] La CLI rechaza configuraciones inválidas o peligrosas.
 
 ---
 
 ## Fase 8 — Arquitectura y testabilidad
 
-**Estado:** pendiente.
+**Estado:** siguiente.
 
 **Objetivo:** separar casos de uso, UI e infraestructura sin reescribir.
 
