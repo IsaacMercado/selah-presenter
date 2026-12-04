@@ -26,7 +26,7 @@ from ..playlist import (
 from ..youtube import video_id_from_url
 from .history_panel import HistoryPanel
 from .hymns_tab import HymnsTab
-from .playback import PlaybackController
+from .playback import MediaKind, PlaybackController
 from .projection import ProjectionFrame, StageMode
 from .quotes_tab import QuotesTab
 from .thumbnails import ThumbnailCache
@@ -136,13 +136,13 @@ class MainFrame(wx.Frame):
         )
 
     def project_slide(self, path: str) -> None:
-        if self.controller.mode == "video":
+        if self.controller.media is MediaKind.VIDEO:
             self.controller.stop()
         self.ensure_projection().show_slide(path)
 
     def project_text(self, title: str, body: str, *, background: str = "") -> None:
         # Un solo elemento activo: mostrar un texto corta el himno y el video.
-        if self.controller.mode != "idle":
+        if self.controller.media is not MediaKind.NONE:
             self.controller.stop()
         self.ensure_projection().show_text(title, body, background=background or None)
 

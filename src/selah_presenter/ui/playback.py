@@ -3,21 +3,26 @@
 Todas las pestañas delegan acá. El panel derecho (``PlayerPanel``) es la única
 interfaz de transporte: play/pausa, detener, anterior/siguiente, posición,
 volumen y calidad.
+
+La lógica usa un reloj, un timer y una fábrica de reproductores inyectables para
+poder probarse sin wx ni libmpv.
 """
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
-
-import wx
+from enum import StrEnum
+from typing import TYPE_CHECKING, Protocol
 
 from ..player import MPVAudio, MPVVideo, can_embed
 
 if TYPE_CHECKING:
     from .main_frame import MainFrame
+
+logger = logging.getLogger(__name__)
 
 # 50 ms: la diapositiva cambia como máximo 50 ms después del tiempo del XML.
 # Con 200 ms la letra se percibía claramente tarde.
@@ -34,47 +39,170 @@ QUALITY_FORMATS: dict[str, str | None] = {
 }
 
 
+class MediaKind(StrEnum):
+    NONE = "none"
+    AUDIO = "audio"
+    VIDEO = "video"
+
+
+class PlaybackStatus(StrEnum):
+    IDLE = "idle"
+    LOADING = "loading"
+    PLAYING = "playing"
+    PAUSED = "paused"
+    ERROR = "error"
+
+
 @dataclass(frozen=True)
 class PlaybackState:
-    mode: str = "idle"  # idle | audio | video
+    media: MediaKind = MediaKind.NONE
+    status: PlaybackStatus = PlaybackStatus.IDLE
     title: str = ""
-    playing: bool = False
     position: float | None = None
     duration: float | None = None
-    loading: bool = False
     message: str = ""
     can_navigate: bool = False
     volume: int = 70
     video_height: int | None = None
 
+    @property
+    def playing(self) -> bool:
+        return self.status is PlaybackStatus.PLAYING
+
+    @property
+    def loading(self) -> bool:
+        return self.status is PlaybackStatus.LOADING
+
+
+class TimerPort(Protocol):
+    def start(self, interval_ms: int) -> None: ...
+
+    def stop(self) -> None: ...
+
+
+class AudioPort(Protocol):
+    available: bool
+    error: str | None
+    end_reason: str | None
+    paused: bool
+
+    def play(self, path: str) -> bool: ...
+
+    def stop(self) -> None: ...
+
+    def toggle_pause(self) -> None: ...
+
+    def set_volume(self, percent: float) -> None: ...
+
+    def seek(self, seconds: float) -> None: ...
+
+    def position(self) -> float | None: ...
+
+    def duration(self) -> float | None: ...
+
+    def close(self) -> None: ...
+
+
+class VideoPort(AudioPort, Protocol):
+    eof_reached: bool
+    core_idle: bool
+    video_height: int | None
+
+    def play(
+        self,
+        target: str,
+        fullscreen: bool = False,
+        display: int = 0,
+        ytdl_format: str | None = None,
+        *,
+        loop: bool = False,
+        muted: bool = False,
+        subtitles: str | None = None,
+    ) -> bool: ...
+
+    def bind_escape(self, callback: Callable[[], None]) -> None: ...
+
+
+class _WxTimer:
+    """Adapta wx.Timer a una interfaz pequeña e inyectable."""
+
+    def __init__(self, app: object, callback: Callable[[object], None]) -> None:
+        import wx
+
+        self._timer = wx.Timer(app)
+        app.Bind(wx.EVT_TIMER, callback, self._timer)  # type: ignore[attr-defined]
+
+    def start(self, interval_ms: int) -> None:
+        self._timer.Start(interval_ms)
+
+    def stop(self) -> None:
+        self._timer.Stop()
+
+
+def _default_video_factory(wid: int | None) -> MPVVideo:
+    return MPVVideo(wid=wid)
+
+
+def _is_paused(player: AudioPort) -> bool:
+    return bool(getattr(player, "paused", False))
+
+
+def _end_reason(player: AudioPort) -> str | None:
+    return getattr(player, "end_reason", None)
+
 
 class PlaybackController:
-    def __init__(self, app: MainFrame) -> None:
+    def __init__(
+        self,
+        app: MainFrame,
+        *,
+        audio: AudioPort | None = None,
+        timer: TimerPort | None = None,
+        video_factory: Callable[[int | None], VideoPort] | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        schedule: Callable[[Callable[[], None]], None] | None = None,
+        display_count: Callable[[], int] | None = None,
+    ) -> None:
         self.app = app
-        self.audio = MPVAudio()
-        self.timer = wx.Timer(app)
-        app.Bind(wx.EVT_TIMER, self._on_timer, self.timer)
+        self.audio = audio if audio is not None else MPVAudio()
+        self._video_factory = video_factory or _default_video_factory
+        self._clock = clock
+
+        if timer is None:
+            import wx
+
+            self._timer: TimerPort = _WxTimer(app, self._on_timer)
+            self._schedule = schedule or wx.CallAfter
+            self._display_count = display_count or (lambda: wx.Display.GetCount())
+        else:
+            self._timer = timer
+            self._schedule = schedule or (lambda callback: callback())
+            self._display_count = display_count or (lambda: 1)
 
         self._listeners: list[Callable[[PlaybackState], None]] = []
-        self._mode = "idle"
+        self._media = MediaKind.NONE
+        self._status = PlaybackStatus.IDLE
         self._title = ""
-        self._active: MPVVideo | None = None
-        self._embedded: MPVVideo | None = None
-        self._window: MPVVideo | None = None
+        self._active: VideoPort | None = None
+        self._embedded: VideoPort | None = None
+        self._window: VideoPort | None = None
         self._on_finished: Callable[[], None] | None = None
         self._navigator: tuple[Callable[[], None], Callable[[], None]] | None = None
-        self._loading = False
         self._loading_since = 0.0
         self._message = ""
         self._volume = 70
         self._quality_index = 0
-        self._paused = False
+        self._transitioning = False
 
     # ---- Estado -------------------------------------
 
     @property
-    def mode(self) -> str:
-        return self._mode
+    def media(self) -> MediaKind:
+        return self._media
+
+    @property
+    def status(self) -> PlaybackStatus:
+        return self._status
 
     @property
     def available(self) -> bool:
@@ -85,31 +213,34 @@ class PlaybackController:
         listener(self.state())
 
     def state(self) -> PlaybackState:
+        player = self._current_player()
         position: float | None = None
         duration: float | None = None
         height: int | None = None
+        if player is not None:
+            position = player.position()
+            duration = player.duration()
+            if self._media is MediaKind.VIDEO:
+                height = getattr(player, "video_height", None)
 
-        if self._mode == "audio":
-            position = self.audio.position()
-            duration = self.audio.duration()
-        elif self._mode == "video" and self._active is not None:
-            position = self._active.position()
-            duration = self._active.duration()
-            height = self._active.video_height
-
-        playing = self._mode != "idle" and not self._paused
         return PlaybackState(
-            mode=self._mode,
+            media=self._media,
+            status=self._status,
             title=self._title,
-            playing=playing,
             position=position,
             duration=duration,
-            loading=self._loading,
             message=self._message,
             can_navigate=self._navigator is not None,
             volume=self._volume,
             video_height=height,
         )
+
+    def _current_player(self) -> AudioPort | VideoPort | None:
+        if self._media is MediaKind.AUDIO:
+            return self.audio
+        if self._media is MediaKind.VIDEO:
+            return self._active
+        return None
 
     def _notify(self) -> None:
         state = self.state()
@@ -122,6 +253,26 @@ class PlaybackController:
 
     # ---- Reproducción -------------------------------
 
+    def _begin_transition(self) -> None:
+        self._timer.stop()
+        self._transitioning = True
+        self._stop_transports()
+        self._title = ""
+        self._on_finished = None
+        self._navigator = None
+        self._message = ""
+
+    def _complete_start(self, message: str) -> None:
+        self._transitioning = False
+        self._message = message
+        self._timer.start(TICK_MS)
+        self._notify()
+
+    def _begin_loading(self, message: str) -> None:
+        self._status = PlaybackStatus.LOADING
+        self._loading_since = self._clock()
+        self._message = message
+
     def play_audio(
         self,
         path: str,
@@ -132,123 +283,139 @@ class PlaybackController:
     ) -> bool:
         if not self.audio.available:
             self.stop(
-                message=f"mpv no disponible: {self.audio.error or 'libmpv no encontrada'}"
+                message=f"mpv no disponible: {self.audio.error or 'libmpv no encontrada'}",
+                error=True,
             )
             return False
 
-        self._stop_transports()
-        self._mode = "audio"
+        self._begin_transition()
+        self._media = MediaKind.AUDIO
         self._title = title
         self._on_finished = on_finished
         self._navigator = navigator
-        self._loading = False
-        self._message = ""
-        self._paused = False
-        self.audio.set_volume(self._volume)
-        self.audio.play(path)
-        self.timer.Start(TICK_MS)
-        self._notify()
+        self._begin_loading("Cargando audio…")
+        try:
+            self.audio.set_volume(self._volume)
+            started = self.audio.play(str(path))
+        except Exception as exc:  # noqa: BLE001 - frontera con libmpv
+            logger.exception("No se pudo iniciar el audio")
+            self.stop(message=f"No se pudo reproducir el audio: {exc}", error=True)
+            return False
+
+        if not started:
+            self.stop(message="No se pudo reproducir el audio", error=True)
+            return False
+        self._complete_start("Reproduciendo")
         return True
 
     def play_video(self, target: str, *, project: bool, title: str) -> bool:
-        self._stop_transports()
-        self._mode = "video"
+        self._begin_transition()
+        self._media = MediaKind.VIDEO
         self._title = title
-        self._on_finished = None
-        self._navigator = None
-        self._message = ""
-        self._paused = False
+        self._begin_loading("Conectando con el video…")
 
-        player: MPVVideo | None = None
-        where = ""
-
-        if project:
-            projection = self.app.ensure_projection()
-            player = projection.ensure_player()
-            if player is not None:
-                player.set_volume(self._volume)
-                self._active = player
-                self._begin_loading("Conectando con el video…")
-                ok = projection.play_video(target, self._quality_format())
-                where = (
-                    f"Proyectando en la pantalla {projection.display_index + 1}"
-                    if projection.display_index
-                    else "Proyectando (una sola pantalla)"
-                )
+        try:
+            player: VideoPort | None
+            where = ""
+            if project:
+                projection = self.app.ensure_projection()
+                player = projection.ensure_player()
+                if player is not None:
+                    player.set_volume(self._volume)
+                    self._active = player
+                    ok = projection.play_video(target, self._quality_format())
+                    where = (
+                        f"Proyectando en la pantalla {projection.display_index + 1}"
+                        if projection.display_index
+                        else "Proyectando (una sola pantalla)"
+                    )
+                else:
+                    # Wayland o embedding no disponible: ventana externa real.
+                    player = self._ensure_window()
+                    if not player.available:
+                        self.stop(
+                            message=f"mpv no disponible: {player.error or ''}",
+                            error=True,
+                        )
+                        return False
+                    self._active = player
+                    display = 1 if self._display_count() > 1 else 0
+                    ok = player.play(
+                        target,
+                        fullscreen=True,
+                        display=display,
+                        ytdl_format=self._quality_format(),
+                    )
+                    where = (
+                        "Proyectando en la pantalla 2"
+                        if display
+                        else "Proyectando (una sola pantalla)"
+                    )
             else:
-                player = self._ensure_window()
+                player = self._ensure_embedded()
+                if player is not None:
+                    where = "Reproduciendo aquí"
+                else:
+                    player = self._ensure_window()
+                    where = "Reproduciendo en ventana de mpv"
                 if not player.available:
-                    self.stop(message=f"mpv no disponible: {player.error or ''}")
+                    self.stop(
+                        message=f"mpv no disponible: {player.error or ''}",
+                        error=True,
+                    )
                     return False
                 self._active = player
-                self._begin_loading("Conectando con el video…")
-                display = 1 if wx.Display.GetCount() > 1 else 0
-                ok = player.play(
-                    target,
-                    fullscreen=True,
-                    display=display,
-                    ytdl_format=self._quality_format(),
-                )
-                where = (
-                    "Proyectando en la pantalla 2"
-                    if display
-                    else "Proyectando (una sola pantalla)"
-                )
-        else:
-            player = self._ensure_embedded()
-            if player is not None:
-                where = "Reproduciendo aquí"
-            else:
-                player = self._ensure_window()
-                where = "Reproduciendo en ventana de mpv"
-            if not player.available:
-                self.stop(message=f"mpv no disponible: {player.error or ''}")
-                return False
-            self._active = player
-            self._begin_loading("Cargando video…")
-            ok = player.play(target, ytdl_format=self._quality_format())
-
-        if not ok:
-            self.stop(message="No se pudo reproducir el video")
+                ok = player.play(target, ytdl_format=self._quality_format())
+        except Exception as exc:  # noqa: BLE001 - frontera con mpv/GUI
+            logger.exception("No se pudo iniciar el video")
+            self.stop(message=f"No se pudo reproducir el video: {exc}", error=True)
             return False
 
-        self.timer.Start(TICK_MS)
-        self._set_message(where)
-        self._notify()
+        if not ok:
+            self.stop(message="No se pudo reproducir el video", error=True)
+            return False
+
+        self._complete_start(where)
         return True
 
     def toggle_pause(self) -> None:
-        if self._mode == "audio":
-            self.audio.toggle_pause()
-        elif self._mode == "video" and self._active is not None:
-            self._active.toggle_pause()
-        else:
+        player = self._current_player()
+        if player is None:
             return
-        self._paused = not self._paused
+        try:
+            player.toggle_pause()
+        except Exception:  # noqa: BLE001 - frontera con libmpv
+            logger.exception("No se pudo cambiar la pausa")
+            return
+        self._sync_pause(player)
         self._notify()
 
-    def stop(self, *, message: str = "", notify: bool = True) -> None:
+    def stop(
+        self,
+        *,
+        message: str = "",
+        notify: bool = True,
+        error: bool = False,
+    ) -> None:
+        self._transitioning = False
+        self._timer.stop()
         self._stop_transports()
-        self.timer.Stop()
-        self._mode = "idle"
+        self._media = MediaKind.NONE
+        self._status = PlaybackStatus.ERROR if error else PlaybackStatus.IDLE
         self._title = ""
         self._on_finished = None
         self._navigator = None
-        self._loading = False
-        self._paused = False
         self._message = message
         if notify:
             self._notify()
 
     def seek_fraction(self, fraction: float) -> None:
-        duration = self._duration()
-        if duration is None or duration <= 0:
+        player = self._current_player()
+        duration = player.duration() if player is not None else None
+        if player is None or duration is None or duration <= 0:
             return
         target = max(0.0, min(duration, fraction * duration))
-        if self._mode == "audio":
-            self.audio.seek(target)
-        elif self._mode == "video" and self._active is not None:
-            self._active.seek(target)
+        player.seek(target)
         self._notify()
 
     def set_volume(self, percent: float) -> None:
@@ -280,15 +447,9 @@ class PlaybackController:
 
     # ---- Transportes --------------------------------
 
-    def _duration(self) -> float | None:
-        if self._mode == "audio":
-            return self.audio.duration()
-        if self._mode == "video" and self._active is not None:
-            return self._active.duration()
-        return None
-
     def _stop_transports(self) -> None:
-        self._mode = "idle"
+        self._media = MediaKind.NONE
+        self._status = PlaybackStatus.IDLE
         self._active = None
         self.audio.stop()
         for player in (self._embedded, self._window):
@@ -298,7 +459,7 @@ class PlaybackController:
         if projection is not None:
             projection.stop_video(notify=False)
 
-    def _ensure_embedded(self) -> MPVVideo | None:
+    def _ensure_embedded(self) -> VideoPort | None:
         if self._embedded is not None and self._embedded.available:
             return self._embedded
         if not can_embed():
@@ -309,87 +470,105 @@ class PlaybackController:
         if not wid:
             return None
 
-        self._embedded = MPVVideo(wid=wid)
+        self._embedded = self._video_factory(wid)
         if not self._embedded.available:
             self._embedded.close()
             self._embedded = None
             return None
         self._embedded.set_volume(self._volume)
-        self._embedded.bind_escape(lambda: wx.CallAfter(self.stop))
+        self._embedded.bind_escape(lambda: self._schedule(self.stop))
         return self._embedded
 
-    def _ensure_window(self) -> MPVVideo:
+    def _ensure_window(self) -> VideoPort:
         if self._window is None or not self._window.available:
             if self._window is not None:
                 self._window.close()
-            self._window = MPVVideo()
+            self._window = self._video_factory(None)
             if self._window.available:
                 self._window.set_volume(self._volume)
-                self._window.bind_escape(lambda: wx.CallAfter(self.stop))
+                self._window.bind_escape(lambda: self._schedule(self.stop))
         return self._window
 
-    # ---- Temporizador -------------------------------
+    # ---- Temporizador --------------------------------
 
-    def _on_timer(self, _event: wx.TimerEvent) -> None:
-        if self._mode == "idle":
-            self.timer.Stop()
+    def _on_timer(self, _event: object = None) -> None:
+        if self._transitioning:
+            return
+        if self._media is MediaKind.NONE:
+            self._timer.stop()
             return
 
-        if self._mode == "audio":
-            position = self.audio.position()
-            duration = self.audio.duration()
-            if position is not None and duration and position >= duration - 0.3:
+        player = self._current_player()
+        if player is None:
+            self.stop(message="No hay un reproductor activo", error=True)
+            return
+
+        reason = _end_reason(player)
+        if reason == "error":
+            self.stop(message="No se pudo reproducir el contenido", error=True)
+            return
+        if reason == "eof" or bool(getattr(player, "eof_reached", False)):
+            self._finish()
+            return
+
+        position = player.position()
+        if self._status is PlaybackStatus.LOADING:
+            if position is not None:
+                self._mark_loaded(player)
+            else:
+                self._update_loading()
+                return
+        else:
+            if (
+                self._media is MediaKind.AUDIO
+                and position is not None
+                and (duration := player.duration())
+                and position >= duration - 0.3
+            ):
                 self._finish()
                 return
-            self._notify()
-            return
-
-        player = self._active
-        if player is None:
-            self._finish()
-            return
-        if player.end_reason == "error" and player.position() is None:
-            self.stop(message="No se pudo reproducir el video (error de mpv)")
-            return
-        if player.end_reason == "eof" or player.eof_reached:
-            self._finish()
-            return
-        if player.core_idle or player.position() is None:
-            self._update_loading()
-            return
-
-        if self._loading:
-            self._loading = False
-            height = player.video_height
-            quality = f" en {height}p" if height else ""
-            self._message = f"Reproduciendo{quality}"
+            self._sync_pause(player)
         self._notify()
 
-    def _begin_loading(self, message: str) -> None:
-        self._loading = True
-        self._loading_since = time.monotonic()
-        self._message = message
+    def _mark_loaded(self, player: AudioPort) -> None:
+        self._status = (
+            PlaybackStatus.PAUSED if _is_paused(player) else PlaybackStatus.PLAYING
+        )
+        height = getattr(player, "video_height", None)
+        quality = f" en {height}p" if height and self._media is MediaKind.VIDEO else ""
+        self._message = f"Reproduciendo{quality}"
+
+    def _sync_pause(self, player: AudioPort) -> None:
+        if self._status in (PlaybackStatus.PLAYING, PlaybackStatus.PAUSED):
+            self._status = (
+                PlaybackStatus.PAUSED if _is_paused(player) else PlaybackStatus.PLAYING
+            )
 
     def _update_loading(self) -> None:
-        elapsed = int(time.monotonic() - self._loading_since)
+        elapsed = int(max(0.0, self._clock() - self._loading_since))
         if elapsed >= LOADING_TIMEOUT:
-            self.stop(message="No se pudo iniciar el video (tiempo de espera agotado)")
+            self.stop(
+                message="No se pudo iniciar la reproducción (tiempo de espera agotado)",
+                error=True,
+            )
             return
-        self._message = f"Cargando video… {elapsed} s"
+        self._message = f"Cargando… {elapsed} s"
         self._notify()
 
     def _finish(self) -> None:
         callback = self._on_finished
-        was_audio = self._mode == "audio"
-        self.stop(message="Himno terminado" if was_audio else "Video terminado")
+        message = (
+            "Himno terminado" if self._media is MediaKind.AUDIO else "Video terminado"
+        )
+        self.stop(message=message)
         if callback is not None:
-            wx.CallAfter(callback)
+            self._schedule(callback)
 
     def on_projection_video_stopped(self) -> None:
         """La proyección dejó de mostrar el video (ESC o ventana cerrada)."""
         projection = self.app.projection
         if (
-            self._mode == "video"
+            self._media is MediaKind.VIDEO
             and projection is not None
             and self._active is projection.player
         ):
@@ -399,7 +578,7 @@ class PlaybackController:
 
     def close(self) -> None:
         self.stop(notify=False)
-        self.timer.Stop()
+        self._timer.stop()
         self.audio.close()
         for player in (self._embedded, self._window):
             if player is not None:

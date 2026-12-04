@@ -237,7 +237,6 @@ class VideosTab(wx.Panel):
         if not can_embed():
             return None
         self.video_panel.Update()
-        wx.YieldIfNeeded()
         try:
             wid = int(self.video_panel.GetHandle())
         except (TypeError, ValueError, RuntimeError):

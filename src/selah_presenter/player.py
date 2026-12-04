@@ -59,30 +59,62 @@ except (ImportError, OSError) as exc:  # pragma: no cover - depende del sistema
     MPV_ERROR = str(exc)
 
 
+def _event_reason(event: object) -> str:
+    try:
+        payload = event.as_dict()  # type: ignore[attr-defined]
+        reason = payload.get("reason") or ""
+        if isinstance(reason, bytes):
+            reason = reason.decode("utf-8", "replace")
+        return str(reason)
+    except Exception:  # noqa: BLE001 - evento inesperado
+        return "error"
+
+
 class MPVAudio:
     """Reproductor de audio sin ventana."""
 
     def __init__(self, volume: int = 60) -> None:
         self.core = None
         self.error = MPV_ERROR
+        self.end_reason: str | None = None
         if not HAVE_MPV:
             return
         try:
             self.core = mpv.MPV(ytdl=False, video=False)
             self.core.volume = volume
+            self.core.event_callback("end-file")(self._handle_end_file)
         except Exception as exc:  # noqa: BLE001 - libmpv puede fallar de muchas formas
             self.core = None
             self.error = str(exc)
+
+    def _handle_end_file(self, event: object) -> None:
+        self.end_reason = _event_reason(event)
 
     @property
     def available(self) -> bool:
         return self.core is not None
 
-    def play(self, path: str) -> None:
+    @property
+    def paused(self) -> bool:
         if self.core is None:
-            return
-        self.core.pause = False
-        self.core.play(str(path))
+            return False
+        try:
+            return bool(self.core.pause)
+        except Exception:  # noqa: BLE001
+            return False
+
+    def play(self, path: str) -> bool:
+        if self.core is None:
+            return False
+        try:
+            self.end_reason = None
+            self.error = None
+            self.core.pause = False
+            self.core.play(str(path))
+            return True
+        except Exception as exc:  # noqa: BLE001
+            self.error = str(exc)
+            return False
 
     @property
     def is_playing(self) -> bool:
@@ -198,14 +230,7 @@ class MPVVideo:
                 self.core.event_callback("end-file")(self._handle_end_file)
 
     def _handle_end_file(self, event: object) -> None:
-        try:
-            payload = event.as_dict()  # type: ignore[attr-defined]
-            reason = payload.get("reason") or ""
-            if isinstance(reason, bytes):
-                reason = reason.decode("utf-8", "replace")
-            self.end_reason = str(reason)
-        except Exception:  # noqa: BLE001 - evento inesperado
-            self.end_reason = "error"
+        self.end_reason = _event_reason(event)
 
     @property
     def available(self) -> bool:
@@ -226,6 +251,7 @@ class MPVVideo:
             return False
         try:
             self.end_reason = None
+            self.error = None
             with contextlib.suppress(Exception):
                 self.core.ytdl_format = ytdl_format or ""
             with contextlib.suppress(Exception):
@@ -239,8 +265,12 @@ class MPVVideo:
             self.core.pause = False
             self.core.play(target)
             if subtitles:
-                with contextlib.suppress(Exception):
+                try:
                     self.core.command("sub-add", subtitles, "select")
+                except Exception as exc:  # noqa: BLE001
+                    self.error = f"no se pudo cargar el texto ASS: {exc}"
+                    self.stop()
+                    return False
             if fullscreen:
                 self.core.fullscreen = True
             return True
@@ -309,6 +339,15 @@ class MPVVideo:
             return False
         try:
             return not self.core.pause and self.core.time_pos is not None
+        except Exception:  # noqa: BLE001
+            return False
+
+    @property
+    def paused(self) -> bool:
+        if self.core is None:
+            return False
+        try:
+            return bool(self.core.pause)
         except Exception:  # noqa: BLE001
             return False
 

@@ -8,7 +8,12 @@ import wx
 
 from . import icons
 from .media_row import IconButton
-from .playback import QUALITY_FORMATS, PlaybackController, PlaybackState
+from .playback import (
+    QUALITY_FORMATS,
+    MediaKind,
+    PlaybackController,
+    PlaybackState,
+)
 
 
 def _format_time(seconds: float | None) -> str:
@@ -141,9 +146,10 @@ class PlayerPanel(wx.Panel):
             if value != self.seek.GetValue():
                 self.seek.SetValue(value)
 
-        self.seek.Enable(duration > 0 or state.mode != "idle")
-        self.play_btn.set_enabled(state.mode != "idle")
-        self.stop_btn.set_enabled(state.mode != "idle")
+        active = state.media is not MediaKind.NONE
+        self.seek.Enable(duration > 0 or active)
+        self.play_btn.set_enabled(active)
+        self.stop_btn.set_enabled(active)
         self.play_btn.set_icon("pause" if state.playing else "play")
         self.prev_btn.set_enabled(state.can_navigate)
         self.next_btn.set_enabled(state.can_navigate)

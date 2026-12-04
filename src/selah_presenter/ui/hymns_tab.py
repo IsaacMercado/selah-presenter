@@ -6,23 +6,15 @@ from typing import TYPE_CHECKING
 
 import wx
 
+from ..hymn_timing import slide_index
 from ..models import Hymn
 from ..playlist import hymn_item
+from .playback import MediaKind
 from .slide_panel import SlidePanel
 
 if TYPE_CHECKING:
     from .main_frame import MainFrame
     from .playback import PlaybackState
-
-
-def _slide_index(slides, position_ms: float) -> int:
-    index = 0
-    for i, slide in enumerate(slides):
-        if slide.start_ms <= position_ms:
-            index = i
-        else:
-            break
-    return index
 
 
 class HymnsTab(wx.Panel):
@@ -34,6 +26,7 @@ class HymnsTab(wx.Panel):
         self.current: Hymn | None = None
         self.current_slide = -1
         self._sync: Hymn | None = None
+        self._sync_slide = -1
         self._projecting = False
 
         self._build_ui()
@@ -123,9 +116,16 @@ class HymnsTab(wx.Panel):
                     self.listbox.SetSelection(index)
                     return
 
-        if self.current is None and self.visible:
+        if self.visible:
             self.listbox.SetSelection(0)
             self._load_hymn(self.visible[0])
+            return
+
+        self.listbox.SetSelection(wx.NOT_FOUND)
+        self.current = None
+        self.current_slide = -1
+        self.preview.set_image(None)
+        self.app.SetTitle("Selah Presenter")
 
     def _selected_hymn(self) -> Hymn | None:
         selection = self.listbox.GetSelection()
@@ -153,7 +153,7 @@ class HymnsTab(wx.Panel):
         self.app.show_status(hymn.label)
         self._show_slide(0)
 
-    def _show_slide(self, index: int, project: bool = False) -> None:
+    def _show_slide(self, index: int) -> None:
         if self.current is None or not self.current.slides:
             self.preview.set_image(None)
             return
@@ -168,8 +168,6 @@ class HymnsTab(wx.Panel):
             return
 
         self.preview.load_image(str(slide.image))
-        if project and self.app.is_showing_slides():
-            self.app.project_slide(str(slide.image))
 
     def _project(self, *, record: bool = True) -> None:
         if self.current is None or self.current_slide < 0:
@@ -200,14 +198,16 @@ class HymnsTab(wx.Panel):
             return
 
         self._sync = hymn
+        self._sync_slide = self.current_slide
         started = self.app.controller.play_audio(
             str(audio),
             title=hymn.label,
-            on_finished=self._auto_next,
+            on_finished=lambda hymn=hymn: self._auto_next_from(hymn),
             navigator=(self._prev_hymn, self._next_hymn),
         )
         if not started:
             self._sync = None
+            self._sync_slide = -1
 
     def _on_play(self, _event: wx.CommandEvent | None = None) -> None:
         hymn = self.current or self._selected_hymn()
@@ -218,14 +218,22 @@ class HymnsTab(wx.Panel):
             hymn = self.visible[0]
         self.app.play_hymn(hymn, project=self._projecting)
 
-    def _auto_next(self) -> None:
-        self._next_hymn()
+    def _auto_next_from(self, hymn: Hymn) -> None:
+        if hymn not in self.visible:
+            return
+        index = self.visible.index(hymn)
+        if index + 1 < len(self.visible):
+            self.app.play_hymn(self.visible[index + 1], project=self._projecting)
+
+    def _navigation_hymn(self) -> Hymn | None:
+        return self._sync or self.current
 
     def _prev_hymn(self) -> None:
-        if self.current is None or not self.visible:
+        hymn = self._navigation_hymn()
+        if hymn is None or not self.visible:
             return
         index = next(
-            (i for i, hymn in enumerate(self.visible) if hymn.num == self.current.num),
+            (i for i, other in enumerate(self.visible) if other.num == hymn.num),
             None,
         )
         if index is None or index == 0:
@@ -233,10 +241,11 @@ class HymnsTab(wx.Panel):
         self.app.play_hymn(self.visible[index - 1], project=self._projecting)
 
     def _next_hymn(self) -> None:
-        if self.current is None or not self.visible:
+        hymn = self._navigation_hymn()
+        if hymn is None or not self.visible:
             return
         index = next(
-            (i for i, hymn in enumerate(self.visible) if hymn.num == self.current.num),
+            (i for i, other in enumerate(self.visible) if other.num == hymn.num),
             None,
         )
         if index is None or index + 1 >= len(self.visible):
@@ -248,17 +257,28 @@ class HymnsTab(wx.Panel):
     def on_playback_state(self, state: PlaybackState) -> None:
         if self._sync is None:
             return
-        if state.mode != "audio":
+        if state.media is not MediaKind.AUDIO:
             self._sync = None
+            self._sync_slide = -1
             return
-        if self.current is not self._sync or state.position is None:
-            return
-        if not self.current.slides:
+        hymn = self._sync
+        if state.position is None or not hymn.slides:
             return
 
-        index = _slide_index(self.current.slides, state.position * 1000)
-        if index != self.current_slide:
-            self._show_slide(index, project=True)
+        index = slide_index(hymn.slides, state.position * 1000)
+        if index == self._sync_slide:
+            return
+        self._sync_slide = index
+        slide = hymn.slides[index]
+        if not slide.image.exists():
+            self.app.show_status(f"Diapositiva no encontrada: {slide.image}")
+            return
+
+        if self.current is hymn:
+            self.current_slide = index
+            self.preview.load_image(str(slide.image))
+        if self.app.is_showing_slides():
+            self.app.project_slide(str(slide.image))
 
     # ---- Atajos -------------------------------------
 

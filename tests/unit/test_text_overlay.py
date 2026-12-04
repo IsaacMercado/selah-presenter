@@ -6,7 +6,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from selah_presenter.ui.text_overlay import build_ass, write_ass
+from selah_presenter.ui.text_overlay import (
+    build_ass,
+    unique_overlay_path,
+    write_ass,
+)
 
 
 def _dialogue(ass: str) -> str:
@@ -56,6 +60,14 @@ class AssTest(unittest.TestCase):
             written = write_ass(path, "T", "B", 1920, 1080)
             self.assertTrue(written.exists())
             self.assertIn("Dialogue:", written.read_text(encoding="utf-8"))
+
+    def test_unique_overlay_paths_do_not_collide(self) -> None:
+        base = Path("/tmp/cache/texto.ass")
+        first = unique_overlay_path(base)
+        second = unique_overlay_path(base)
+        self.assertNotEqual(first, second)
+        self.assertEqual(first.suffix, ".ass")
+        self.assertEqual(first.parent, base.parent)
 
 
 if __name__ == "__main__":

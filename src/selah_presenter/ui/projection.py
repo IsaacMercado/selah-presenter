@@ -14,6 +14,8 @@ apilan dos frames distintos.
 
 from __future__ import annotations
 
+import contextlib
+import logging
 from collections.abc import Callable
 from enum import StrEnum
 
@@ -22,8 +24,10 @@ import wx
 from ..config import OVERLAY_PATH
 from ..player import MPVVideo, can_embed
 from .slide_panel import SlidePanel
-from .text_overlay import write_ass
+from .text_overlay import unique_overlay_path, write_ass
 from .text_panel import TextPanel
+
+logger = logging.getLogger(__name__)
 
 SECOND_DISPLAY_SIZE = (1100, 700)
 BACKGROUND_VIDEO_SIZE = (1920, 1080)
@@ -46,6 +50,7 @@ class ProjectionFrame(wx.Frame):
         self._display_index = 1 if wx.Display.GetCount() > 1 else 0
         self._second_display = self._display_index > 0
         self._mode = StageMode.HIDDEN
+        self._overlay_path = unique_overlay_path(OVERLAY_PATH)
 
         if self._second_display:
             geometry = wx.Display(self._display_index).GetGeometry()
@@ -102,30 +107,42 @@ class ProjectionFrame(wx.Frame):
         return self._mode in (StageMode.VIDEO, StageMode.TEXT_VIDEO)
 
     def ensure_player(self) -> MPVVideo | None:
-        """Crea (una sola vez) el mpv incrustado en el panel de video."""
+        """Crea (una sola vez) el mpv incrustado en el panel de video.
+
+        Devuelve ``None`` si el embedding no es posible. Nunca deja una ventana
+        negra adicional: el controlador abrirá la ventana externa como respaldo.
+        """
         if self.player is not None and self.player.available:
             return self.player
         if self.player is not None:
             self.player.close()
             self.player = None
+        if not can_embed():
+            return None
 
+        was_shown = self.IsShown()
         self.Show()
         self._show_only(self.video_panel)
         self.Layout()
         self.Update()
-        wx.YieldIfNeeded()
 
-        wid = 0
-        if can_embed():
-            try:
-                wid = int(self.video_panel.GetHandle())
-            except (TypeError, ValueError, RuntimeError):
-                wid = 0
+        try:
+            wid = int(self.video_panel.GetHandle())
+        except (TypeError, ValueError, RuntimeError):
+            wid = 0
+        if not wid:
+            self._show_only(None)
+            if not was_shown:
+                self.Hide()
+            return None
 
-        self.player = MPVVideo(wid=wid) if wid else MPVVideo()
+        self.player = MPVVideo(wid=wid)
         if not self.player.available:
             self.player.close()
             self.player = None
+            self._show_only(None)
+            if not was_shown:
+                self.Hide()
             return None
 
         self.player.bind_escape(lambda: wx.CallAfter(self.clear))
@@ -191,6 +208,8 @@ class ProjectionFrame(wx.Frame):
         if self.player is not None:
             self.player.close()
             self.player = None
+        with contextlib.suppress(OSError):
+            self._overlay_path.unlink()
         self.Destroy()
 
     # ---- Internos -----------------------------------
@@ -204,23 +223,29 @@ class ProjectionFrame(wx.Frame):
         width, height = BACKGROUND_VIDEO_SIZE
 
         try:
-            overlay = write_ass(OVERLAY_PATH, title, body, width, height)
+            overlay = write_ass(self._overlay_path, title, body, width, height)
         except OSError as exc:
-            wx.LogWarning(f"No se pudo generar el texto: {exc}")
+            logger.error("No se pudo generar el texto ASS: %s", exc)
             return False
 
-        self._mode = StageMode.TEXT_VIDEO
-        self._show_only(self.video_panel)
-        self._present()
-        self.video_panel.SetFocus()
         if not player.play(
             video,
             loop=True,
             muted=True,
             subtitles=str(overlay),
         ):
-            self._mode = StageMode.TEXT
+            logger.error(
+                "No se pudo mostrar el texto sobre el video: %s",
+                player.error or "error desconocido",
+            )
+            player.stop()
+            self._show_only(None)
             return False
+
+        self._mode = StageMode.TEXT_VIDEO
+        self._show_only(self.video_panel)
+        self._present()
+        self.video_panel.SetFocus()
         return True
 
     def _stop_player(self) -> None:

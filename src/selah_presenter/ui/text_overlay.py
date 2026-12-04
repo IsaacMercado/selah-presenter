@@ -6,6 +6,8 @@ ambos), sin superponer dos frames ni pelear con transparencias de X11.
 
 from __future__ import annotations
 
+import os
+import uuid
 from pathlib import Path
 
 ASS_FONT = "DejaVu Sans"
@@ -72,6 +74,14 @@ def build_ass(title: str, body: str, width: int, height: int) -> str:
             f"Dialogue: 0,0:00:00.00,{EVENT_END},Letra,,0,0,0,,{text}",
             "",
         ]
+    )
+
+
+def unique_overlay_path(base: Path | str) -> Path:
+    """Genera un ASS único por proceso y sesión para evitar carreras."""
+    base = Path(base)
+    return base.with_name(
+        f"{base.stem}-{os.getpid()}-{uuid.uuid4().hex[:8]}{base.suffix}"
     )
 
 
