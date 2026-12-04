@@ -28,8 +28,8 @@ Presenter*).
 | 3. Instancia única e IPC | Completada | Fase 1, fase 2 |
 | 4. Reproducción y proyección | Completada | Fase 1 |
 | 5. Red, tareas y miniaturas | Completada | Fase 1 |
-| 6. Rutas y empaquetado | Siguiente | Fase 2 |
-| 7. Generador de fondos | Pendiente | Fase 1 |
+| 6. Rutas y empaquetado | Completada | Fase 2 |
+| 7. Generador de fondos | Siguiente | Fase 1 |
 | 8. Arquitectura y testabilidad | Pendiente | Fase 4 |
 | 9. Rendimiento medido | Pendiente | Fases 3, 4 y 5 |
 | 10. Funciones de producto | Pendiente | Fase 8 |
@@ -99,7 +99,7 @@ Evidencia:
   distribution*.
 - Ejecución de CI validada: `47428331041`.
 - Commits: `fc49f0a`, `c1ea7df` y `f1b4758`.
-- Logs rotativos en `data/logs/selah-presenter.log`.
+- Logs rotativos, actualmente en el directorio de logs del usuario.
 
 Criterio de salida:
 
@@ -276,31 +276,48 @@ Criterio de salida:
 
 ## Fase 6 — Rutas y empaquetado
 
-**Estado:** siguiente.
+**Estado:** completada.
 
 **Objetivo:** que el wheel funcione fuera del árbol de desarrollo.
 
 Tareas:
 
-- [ ] Crear e inyectar `AppPaths`.
-- [ ] Separar recursos, datos de usuario, configuración, caché y logs.
-- [ ] Migrar datos actuales con copia de seguridad.
-- [ ] Resolver `~`, rutas relativas y variables de entorno.
-- [ ] Probar el wheel en un entorno limpio.
-- [ ] Documentar requisitos de wxPython, mpv/libmpv, ffmpeg y OpenGL.
-- [ ] Decidir si se renombra la carpeta raíz del repositorio.
+- [x] Crear e inyectar `AppPaths`.
+- [x] Separar recursos, datos de usuario, configuración, caché y logs.
+- [x] Migrar datos actuales con copia de seguridad.
+- [x] Resolver `~`, rutas relativas y variables de entorno.
+- [x] Probar el wheel en un entorno limpio.
+- [x] Documentar requisitos de wxPython, mpv/libmpv, ffmpeg y OpenGL.
+- [x] Decidir si se renombra la carpeta raíz: se conserva para no romper
+      worktrees ni automatizaciones; no afecta al nombre del paquete.
+
+Evidencia:
+
+- `AppPaths` usa `platformdirs` y separa datos, configuración, caché y logs.
+- La app inyecta rutas en `MainFrame`; las pestañas dejaron de depender de
+  constantes globales.
+- La primera ejecución copia contenido, historial, configuración, Biblias y
+  miniaturas desde el antiguo `data/`; los originales permanecen intactos.
+- El lock y el socket usan la identidad del directorio de datos de usuario.
+- CI construye el wheel, lo instala sin dependencias en un entorno limpio y
+  ejecuta CLI, backgrounds y verificación de rutas.
+- 155 pruebas unitarias y 13 de integración locales.
+- Cobertura: **39 %**.
+- CI validada: `47439989495`.
+- Commit: `a0fb8f6`.
 
 Criterio de salida:
 
-- [ ] El wheel no escribe dentro de la instalación Python.
-- [ ] Los datos sobreviven a una actualización.
-- [ ] La instalación funciona fuera del checkout.
+- [x] El wheel no escribe dentro de la instalación Python.
+- [x] Los datos sobreviven a una actualización mediante migración no
+      destructiva.
+- [x] La instalación funciona fuera del checkout.
 
 ---
 
 ## Fase 7 — Generador de fondos
 
-**Estado:** pendiente.
+**Estado:** siguiente.
 
 **Objetivo:** hacer determinista y atómica la generación de fondos.
 
