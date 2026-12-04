@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from selah_presenter.models import Hymn, Slide
 from selah_presenter.playlist import (
@@ -83,7 +84,17 @@ class PlaylistItemTest(unittest.TestCase):
 
     def test_missing_title_rejected(self) -> None:
         with self.assertRaises(PlaylistError):
-            PlaylistItem.from_dict({"kind": "text"})
+            PlaylistItem.from_dict({"kind": "text", "body": "x"})
+
+    def test_missing_required_fields_rejected(self) -> None:
+        for entry in (
+            {"kind": "video", "title": "Video"},
+            {"kind": "youtube", "title": "YouTube"},
+            {"kind": "verse", "title": "Versículo"},
+            {"kind": "text", "title": "Texto"},
+        ):
+            with self.subTest(entry=entry), self.assertRaises(PlaylistError):
+                PlaylistItem.from_dict(entry)
 
     def test_hymn_item(self) -> None:
         hymn = Hymn(
@@ -192,9 +203,39 @@ class PlaylistStoreTest(unittest.TestCase):
         self.assertEqual(store.load_from(target), 1)
         self.assertEqual(store[0].title, "A")
 
-    def test_corrupt_history_is_ignored(self) -> None:
+    def test_corrupt_history_is_preserved(self) -> None:
         self.path.write_text("{esto no es json", encoding="utf-8")
+        with self.assertLogs("selah_presenter.playlist", level="ERROR"):
+            store = PlaylistStore(self.path)
+        self.assertEqual(len(store), 0)
+        self.assertIsNotNone(store.load_warning)
+        preserved = list(Path(self._temp.name).glob("historial.json.corrupt-*"))
+        self.assertEqual(len(preserved), 1)
+        self.assertEqual(preserved[0].read_text(encoding="utf-8"), "{esto no es json")
+
+    def test_restores_valid_backup(self) -> None:
         store = PlaylistStore(self.path)
+        store.add(text_item("Primero"))
+        store.add(text_item("Segundo"))
+        self.path.write_text("{corrupto", encoding="utf-8")
+
+        with self.assertLogs("selah_presenter.playlist", level="WARNING"):
+            restored = PlaylistStore(self.path)
+        self.assertIsNotNone(restored.load_warning)
+        self.assertIn("copia", restored.load_warning or "")
+        self.assertEqual([item.title for item in restored], ["Primero"])
+        self.assertEqual(PlaylistStore(self.path)[0].title, "Primero")
+
+    def test_save_failure_does_not_change_memory(self) -> None:
+        store = PlaylistStore(self.path)
+        with (
+            patch(
+                "selah_presenter.playlist.write_items",
+                side_effect=PlaylistError("disco lleno"),
+            ),
+            self.assertRaises(PlaylistError),
+        ):
+            store.add(text_item("No persistido"))
         self.assertEqual(len(store), 0)
 
     def test_load_invalid_file_raises(self) -> None:
@@ -215,7 +256,7 @@ class PlaylistStoreTest(unittest.TestCase):
         with self.assertRaises(PlaylistError):
             store.load_from(Path(self._temp.name) / "no-existe.json")
 
-    def test_invalid_entries_are_skipped(self) -> None:
+    def test_invalid_entries_are_rejected_on_import(self) -> None:
         payload = {
             "version": 1,
             "items": [
@@ -226,13 +267,35 @@ class PlaylistStoreTest(unittest.TestCase):
             ],
         }
         self.path.write_text(json.dumps(payload), encoding="utf-8")
-        items = read_items(self.path)
-        self.assertEqual(len(items), 1)
-        self.assertEqual(items[0].title, "Uno")
+        with (
+            self.assertLogs("selah_presenter.playlist", level="WARNING"),
+            self.assertRaises(PlaylistError),
+        ):
+            read_items(self.path)
+
+    def test_history_loads_valid_entries_and_warns(self) -> None:
+        payload = {
+            "version": 1,
+            "items": [
+                {"kind": "text", "title": "Uno", "body": "a"},
+                {"kind": "desconocido", "title": "Dos"},
+            ],
+        }
+        self.path.write_text(json.dumps(payload), encoding="utf-8")
+        with self.assertLogs("selah_presenter.playlist", level="WARNING"):
+            store = PlaylistStore(self.path)
+        self.assertEqual([item.title for item in store], ["Uno"])
+        self.assertIn("1 elemento", store.load_warning or "")
+
+    def test_unsupported_version_rejected(self) -> None:
+        self.path.write_text(json.dumps({"version": 99, "items": []}), encoding="utf-8")
+        with self.assertRaises(PlaylistError):
+            read_items(self.path)
 
     def test_accepts_bare_list(self) -> None:
         self.path.write_text(
-            json.dumps([{"kind": "text", "title": "Suelto"}]), encoding="utf-8"
+            json.dumps([{"kind": "text", "title": "Suelto", "body": "x"}]),
+            encoding="utf-8",
         )
         items = read_items(self.path)
         self.assertEqual(items[0].title, "Suelto")

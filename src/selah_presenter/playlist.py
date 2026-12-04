@@ -10,12 +10,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 from .models import Hymn
+from .storage import StorageError, atomic_write_json, backup_path, quarantine_file
+
+logger = logging.getLogger(__name__)
 
 
 class ItemKind(StrEnum):
@@ -35,10 +39,17 @@ KIND_LABELS: dict[ItemKind, str] = {
 }
 
 PLAYABLE_KINDS = frozenset({ItemKind.HYMN, ItemKind.VIDEO, ItemKind.YOUTUBE})
+_SCHEMA_VERSION = 1
 
 
 class PlaylistError(Exception):
     """Error al leer o escribir una lista."""
+
+
+@dataclass(frozen=True)
+class LoadResult:
+    items: tuple[PlaylistItem, ...]
+    skipped: int = 0
 
 
 @dataclass(frozen=True)
@@ -95,19 +106,47 @@ class PlaylistItem:
             kind = ItemKind(str(data.get("kind", "")))
         except ValueError as exc:
             raise PlaylistError(f"tipo desconocido: {data.get('kind')!r}") from exc
-        title = str(data.get("title", "")).strip()
+
+        title = _string_field(data, "title").strip()
         if not title:
             raise PlaylistError("el elemento no tiene título")
-        return cls(
+
+        item = cls(
             kind=kind,
             title=title,
-            ref=str(data.get("ref", "")),
-            subtitle=str(data.get("subtitle", "")),
-            body=str(data.get("body", "")),
-            thumbnail=str(data.get("thumbnail", "")),
-            duration=str(data.get("duration", "")),
-            background=str(data.get("background", "")),
+            ref=_string_field(data, "ref"),
+            subtitle=_string_field(data, "subtitle"),
+            body=_string_field(data, "body"),
+            thumbnail=_string_field(data, "thumbnail"),
+            duration=_string_field(data, "duration"),
+            background=_string_field(data, "background"),
         )
+        item.validate()
+        return item
+
+    def validate(self) -> None:
+        """Valida los campos que cada tipo necesita para poder reutilizarse."""
+        if (
+            self.kind
+            in (
+                ItemKind.HYMN,
+                ItemKind.VIDEO,
+                ItemKind.YOUTUBE,
+            )
+            and not self.ref.strip()
+        ):
+            raise PlaylistError(f"el elemento {self.kind.value} no tiene referencia")
+        if self.kind in (ItemKind.VERSE, ItemKind.TEXT) and not self.body.strip():
+            raise PlaylistError(f"el elemento {self.kind.value} no tiene contenido")
+
+
+def _string_field(data: dict[str, Any], key: str) -> str:
+    value = data.get(key, "")
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise PlaylistError(f"el campo {key!r} debe ser texto")
+    return value
 
 
 def hymn_item(hymn: Hymn) -> PlaylistItem:
@@ -121,7 +160,8 @@ def hymn_item(hymn: Hymn) -> PlaylistItem:
     )
 
 
-def read_items(path: Path | str) -> list[PlaylistItem]:
+def load_items(path: Path | str) -> LoadResult:
+    """Lee una lista y conserva cuántas entradas inválidas fueron omitidas."""
     path = Path(path)
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
@@ -130,34 +170,52 @@ def read_items(path: Path | str) -> list[PlaylistItem]:
     except (OSError, json.JSONDecodeError) as exc:
         raise PlaylistError(f"no se pudo leer {path.name}: {exc}") from exc
 
-    entries = raw.get("items") if isinstance(raw, dict) else raw
+    if isinstance(raw, dict):
+        version = raw.get("version", _SCHEMA_VERSION)
+        if not isinstance(version, int) or isinstance(version, bool):
+            raise PlaylistError("la versión del archivo no es válida")
+        if version > _SCHEMA_VERSION:
+            raise PlaylistError(f"versión de lista no soportada: {version}")
+        entries = raw.get("items")
+    else:
+        entries = raw
+
     if not isinstance(entries, list):
         raise PlaylistError("el archivo no tiene una lista de elementos")
 
     items: list[PlaylistItem] = []
+    skipped = 0
     for entry in entries:
         if not isinstance(entry, dict):
+            skipped += 1
             continue
         try:
             items.append(PlaylistItem.from_dict(entry))
-        except PlaylistError:
-            continue
-    return items
+        except PlaylistError as exc:
+            logger.warning("Entrada de lista omitida: %s", exc)
+            skipped += 1
+    return LoadResult(tuple(items), skipped)
+
+
+def read_items(path: Path | str, *, strict: bool = True) -> list[PlaylistItem]:
+    """Lee una lista; por defecto rechaza el archivo si omite entradas."""
+    result = load_items(path)
+    if strict and result.skipped:
+        raise PlaylistError(
+            f"{Path(path).name}: {result.skipped} elemento(s) inválido(s)"
+        )
+    return list(result.items)
 
 
 def write_items(path: Path | str, items: list[PlaylistItem]) -> None:
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "version": 1,
+        "version": _SCHEMA_VERSION,
         "items": [item.to_dict() for item in items],
     }
     try:
-        path.write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
-    except OSError as exc:
+        atomic_write_json(path, payload)
+    except StorageError as exc:
         raise PlaylistError(f"no se pudo guardar {path.name}: {exc}") from exc
 
 
@@ -165,19 +223,71 @@ class PlaylistStore:
     """Lista ordenada de elementos, con el más reciente primero.
 
     Se persiste sola en ``path`` (el historial entre sesiones) y además puede
-    exportarse a cualquier otro archivo.
+    exportarse a cualquier otro archivo. Las mutaciones se guardan antes de
+    reemplazar el estado en memoria.
     """
 
     def __init__(self, path: Path | str | None = None, limit: int = 200) -> None:
         self.path = Path(path) if path is not None else None
         self.limit = limit
         self.items: list[PlaylistItem] = []
+        self.load_warning: str | None = None
         if self.path is not None and self.path.exists():
-            try:
-                self.items = read_items(self.path)[: self.limit]
-            except PlaylistError:
-                # Un historial corrupto no debe impedir abrir la aplicación.
-                self.items = []
+            self._load_history()
+
+    def _load_history(self) -> None:
+        assert self.path is not None
+        try:
+            result = load_items(self.path)
+        except PlaylistError as exc:
+            warning = self._quarantine_corrupt(exc)
+            if self._restore_backup(warning):
+                return
+            self.items = []
+            self.load_warning = warning
+            return
+
+        self.items = list(result.items)[: self.limit]
+        if result.skipped:
+            self.load_warning = (
+                f"El historial tenía {result.skipped} elemento(s) inválido(s); "
+                "se cargaron los demás."
+            )
+            logger.warning(self.load_warning)
+
+    def _quarantine_corrupt(self, error: PlaylistError) -> str:
+        assert self.path is not None
+        try:
+            preserved = quarantine_file(self.path)
+            detail = f" Se conservó como {preserved.name}." if preserved else ""
+        except StorageError as exc:
+            detail = f" No se pudo conservar la copia: {exc}."
+        logger.error("Historial corrupto: %s.%s", error, detail)
+        return f"No se pudo leer el historial: {error}.{detail}"
+
+    def _restore_backup(self, warning: str) -> bool:
+        assert self.path is not None
+        backup = backup_path(self.path)
+        if not backup.exists():
+            return False
+        try:
+            result = load_items(backup)
+        except PlaylistError as exc:
+            logger.error("Tampoco se pudo leer la copia %s: %s", backup, exc)
+            return False
+
+        self.items = list(result.items)[: self.limit]
+        message = f"{warning} Se recuperó la última copia válida."
+        if result.skipped:
+            message += f" Se omitieron {result.skipped} elemento(s) inválido(s)."
+        try:
+            write_items(self.path, self.items)
+        except PlaylistError as exc:
+            logger.error("No se pudo restaurar el historial desde la copia: %s", exc)
+            message += " No se pudo volver a escribir el historial."
+        self.load_warning = message
+        logger.warning(message)
+        return True
 
     def __len__(self) -> int:
         return len(self.items)
@@ -188,46 +298,55 @@ class PlaylistStore:
     def __getitem__(self, index: int) -> PlaylistItem:
         return self.items[index]
 
+    def _commit(self, candidate: list[PlaylistItem]) -> None:
+        if self.path is not None:
+            write_items(self.path, candidate)
+        self.items = candidate
+        self.load_warning = None
+
     def add(self, item: PlaylistItem) -> bool:
         """Agrega al principio; si ya existía, lo mueve al principio.
 
         Devuelve ``True`` si el elemento es nuevo (no estaba en la lista).
         """
+        item.validate()
         key = item.key
         existing = next(
             (index for index, other in enumerate(self.items) if other.key == key),
             None,
         )
+        candidate = list(self.items)
         if existing is not None:
-            self.items.pop(existing)
-        self.items.insert(0, item)
-        del self.items[self.limit :]
-        self.save()
+            candidate.pop(existing)
+        candidate.insert(0, item)
+        del candidate[self.limit :]
+        self._commit(candidate)
         return existing is None
 
     def remove(self, item: PlaylistItem) -> bool:
         key = item.key
-        for index, other in enumerate(self.items):
-            if other.key == key:
-                del self.items[index]
-                self.save()
-                return True
-        return False
+        candidate = [other for other in self.items if other.key != key]
+        if len(candidate) == len(self.items):
+            return False
+        self._commit(candidate)
+        return True
 
     def remove_at(self, index: int) -> PlaylistItem | None:
-        if 0 <= index < len(self.items):
-            item = self.items.pop(index)
-            self.save()
-            return item
-        return None
+        if not 0 <= index < len(self.items):
+            return None
+        candidate = list(self.items)
+        removed = candidate.pop(index)
+        self._commit(candidate)
+        return removed
 
     def clear(self) -> None:
-        self.items.clear()
-        self.save()
+        self._commit([])
 
     def replace(self, items: list[PlaylistItem]) -> None:
-        self.items = list(items)[: self.limit]
-        self.save()
+        candidate = list(items)[: self.limit]
+        for item in candidate:
+            item.validate()
+        self._commit(candidate)
 
     def save(self, path: Path | str | None = None) -> None:
         destination = Path(path) if path is not None else self.path
@@ -237,6 +356,6 @@ class PlaylistStore:
 
     def load_from(self, path: Path | str) -> int:
         """Reemplaza la lista con la de ``path`` y la persiste como historial."""
-        items = read_items(path)
+        items = read_items(path, strict=True)
         self.replace(items)
         return len(self.items)

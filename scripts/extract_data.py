@@ -331,10 +331,7 @@ def detect_segments(
             np.float32
         )
 
-        if previous is None:
-            diff = 0.0
-        else:
-            diff = float(np.abs(thumb - previous).mean())
+        diff = 0.0 if previous is None else float(np.abs(thumb - previous).mean())
         diffs.append(diff)
 
         if frame_index % sample_interval == 0:
