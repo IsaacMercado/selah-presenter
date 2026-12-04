@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import queue
 from pathlib import Path
 
 import wx
@@ -14,7 +15,6 @@ from ..config import (
     MEDIA_DIR,
     THUMBNAILS_DIR,
 )
-from ..instance import InstanceServer
 from ..library import HymnLibrary
 from ..playlist import (
     ItemKind,
@@ -42,9 +42,15 @@ logger = logging.getLogger(__name__)
 
 
 class MainFrame(wx.Frame):
-    def __init__(self, initial_targets: list[str] | None = None) -> None:
+    def __init__(
+        self,
+        initial_targets: list[str] | None = None,
+        *,
+        instance_inbox: queue.SimpleQueue[dict] | None = None,
+    ) -> None:
         super().__init__(None, title="Selah Presenter", size=(1440, 860))
         self.SetMinSize((1120, 700))
+        self._instance_inbox = instance_inbox or queue.SimpleQueue()
 
         self.library = HymnLibrary(EXT_XML_PATH, LETTERS_DIR, MEDIA_DIR)
         self.history = PlaylistStore(HISTORY_PATH)
@@ -77,9 +83,9 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_CHAR_HOOK, self._on_char_hook)
         self.Bind(wx.EVT_CLOSE, self._on_close)
 
-        self.instance = InstanceServer(self._on_instance_message)
-        if not self.instance.start():
-            self.show_status("No se pudo iniciar la instancia única")
+        self._instance_timer = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, self._drain_instance_inbox, self._instance_timer)
+        self._instance_timer.Start(100)
 
         self.show_status("Listo")
         if not self.controller.available:
@@ -308,9 +314,13 @@ class MainFrame(wx.Frame):
             self.show_status(f"{added} elemento(s) agregados a la lista")
             self.Raise()
 
-    def _on_instance_message(self, payload: dict) -> None:
-        # Llega desde el hilo del socket: se pasa al hilo de la interfaz.
-        wx.CallAfter(self._apply_instance_message, payload)
+    def _drain_instance_inbox(self, _event: wx.TimerEvent) -> None:
+        while True:
+            try:
+                payload = self._instance_inbox.get_nowait()
+            except queue.Empty:
+                return
+            self._apply_instance_message(payload)
 
     def _apply_instance_message(self, payload: dict) -> None:
         action = str(payload.get("action", ""))
@@ -333,7 +343,7 @@ class MainFrame(wx.Frame):
         event.Skip()
 
     def _on_close(self, _event: wx.CloseEvent) -> None:
-        self.instance.close()
+        self._instance_timer.Stop()
         self.controller.close()
         self.quotes_tab.close()
         if self.projection is not None:
