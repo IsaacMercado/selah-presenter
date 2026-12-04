@@ -2,19 +2,28 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 from collections.abc import Callable
 from pathlib import Path
 
 import wx
 
-from ..bible import BibleManager, BibleVersion
+from ..bible import (
+    BibleError,
+    BibleFileConflictError,
+    BibleManager,
+    BibleVersion,
+)
 from ..mybible_registry import (
     CatalogBible,
     Registry,
+    catalog_bible_path,
     download_catalog_bible,
     fetch_registry,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class BibleManagerDialog(wx.Dialog):
@@ -129,7 +138,17 @@ class BibleManagerDialog(wx.Dialog):
         version = self._selected_version()
         if version is None:
             return
-        self.manager.select(version.meta.id)
+        try:
+            self.manager.select(version.meta.id)
+        except BibleError as exc:
+            logger.error("No se pudo guardar la versión bíblica: %s", exc)
+            wx.MessageBox(
+                str(exc),
+                "No se pudo guardar la versión",
+                wx.OK | wx.ICON_ERROR,
+                self,
+            )
+            return
         self.status.SetLabel(f"Versión seleccionada: {version.meta.name}")
         self._refresh()
         self._notify()
@@ -142,7 +161,6 @@ class BibleManagerDialog(wx.Dialog):
             dialog.Destroy()
 
     def _installed(self) -> None:
-        self.manager.refresh()
         self._refresh()
         self._notify()
 
@@ -165,7 +183,33 @@ class BibleManagerDialog(wx.Dialog):
 
         try:
             version = self.manager.install_file(Path(path))
-        except Exception as exc:  # noqa: BLE001 - archivo inválido
+        except BibleFileConflictError as exc:
+            answer = wx.MessageBox(
+                f"{exc}. ¿Reemplazar el módulo existente?",
+                "Módulo duplicado",
+                wx.YES_NO | wx.ICON_QUESTION,
+                self,
+            )
+            if answer != wx.YES:
+                self.status.SetLabel("Importación cancelada")
+                return
+            try:
+                version = self.manager.install_file(Path(path), overwrite=True)
+            except (BibleError, OSError) as overwrite_error:
+                logger.error(
+                    "No se pudo reemplazar el módulo: %s",
+                    overwrite_error,
+                    exc_info=True,
+                )
+                wx.MessageBox(
+                    f"No se pudo reemplazar el módulo:\n{overwrite_error}",
+                    "Gestionar biblias",
+                    wx.OK | wx.ICON_ERROR,
+                    self,
+                )
+                return
+        except (BibleError, OSError) as exc:
+            logger.error("No se pudo importar el módulo", exc_info=True)
             wx.MessageBox(
                 f"No se pudo importar el módulo:\n{exc}",
                 "Gestionar biblias",
@@ -174,11 +218,14 @@ class BibleManagerDialog(wx.Dialog):
             )
             return
 
-        self.manager.select(version.meta.id)
-        self.manager.refresh()
+        try:
+            self.manager.select(version.meta.id)
+        except BibleError as exc:
+            self.status.SetLabel(f"Instalada, pero no seleccionada: {exc}")
+        else:
+            self.status.SetLabel(f"Instalada: {version.meta.name}")
         self._refresh()
         self._notify()
-        self.status.SetLabel(f"Instalada: {version.meta.name}")
 
     def _delete(self, _event: wx.CommandEvent) -> None:
         version = self._selected_version()
@@ -202,7 +249,18 @@ class BibleManagerDialog(wx.Dialog):
             != wx.YES
         ):
             return
-        if self.manager.remove(version.meta.id):
+        try:
+            removed = self.manager.remove(version.meta.id)
+        except BibleError as exc:
+            logger.error("No se pudo eliminar la versión: %s", exc)
+            wx.MessageBox(
+                str(exc),
+                "No se pudo eliminar la versión",
+                wx.OK | wx.ICON_ERROR,
+                self,
+            )
+            return
+        if removed:
             self.status.SetLabel(f"Eliminada: {version.meta.name}")
             self._refresh()
             self._notify()
@@ -311,6 +369,7 @@ class BibleCatalogDialog(wx.Dialog):
             registry = fetch_registry()
             error = None
         except Exception as exc:  # noqa: BLE001 - red/registro
+            logger.error("No se pudo descargar el catálogo", exc_info=True)
             registry = None
             error = str(exc)
         wx.CallAfter(self._catalog_ready, registry, error)
@@ -379,6 +438,24 @@ class BibleCatalogDialog(wx.Dialog):
         bible = self._selected()
         if bible is None or self._busy:
             return
+        try:
+            destination = catalog_bible_path(bible, self.manager.bibles_dir)
+        except ValueError as exc:
+            self.status.SetLabel(str(exc))
+            return
+
+        overwrite = False
+        if destination.exists():
+            answer = wx.MessageBox(
+                f"Ya existe {destination.name}. ¿Reemplazar el módulo?",
+                "Módulo duplicado",
+                wx.YES_NO | wx.ICON_QUESTION,
+                self,
+            )
+            if answer != wx.YES:
+                return
+            overwrite = True
+
         if (
             wx.MessageBox(
                 f"¿Descargar «{bible.description}» ({bible.size})?",
@@ -390,16 +467,27 @@ class BibleCatalogDialog(wx.Dialog):
         ):
             return
 
+        if overwrite:
+            # En Windows no se puede reemplazar un SQLite con conexiones abiertas.
+            self.manager.close()
+
         self._set_busy(True, f"Descargando {bible.abbreviation}…")
         threading.Thread(
-            target=self._download_worker, args=(bible,), daemon=True
+            target=self._download_worker,
+            args=(bible, overwrite),
+            daemon=True,
         ).start()
 
-    def _download_worker(self, bible: CatalogBible) -> None:
+    def _download_worker(self, bible: CatalogBible, overwrite: bool) -> None:
         try:
-            path = download_catalog_bible(bible, self.manager.bibles_dir)
+            path = download_catalog_bible(
+                bible,
+                self.manager.bibles_dir,
+                overwrite=overwrite,
+            )
             error = None
         except Exception as exc:  # noqa: BLE001 - red/paquete
+            logger.error("No se pudo descargar el módulo", exc_info=True)
             path = None
             error = str(exc)
         wx.CallAfter(self._download_done, bible, path, error)
@@ -408,6 +496,7 @@ class BibleCatalogDialog(wx.Dialog):
         if not self._alive():
             return
         self._set_busy(False)
+        self.manager.refresh()
         if error is not None:
             self.status.SetLabel(f"No se pudo descargar: {error.splitlines()[0]}")
             wx.MessageBox(
@@ -416,11 +505,17 @@ class BibleCatalogDialog(wx.Dialog):
                 wx.OK | wx.ICON_ERROR,
                 self,
             )
+            if self.on_installed is not None:
+                self.on_installed()
             return
 
-        self.manager.refresh()
-        self.manager.select(path.stem)
-        self.status.SetLabel(f"Instalada: {bible.description}")
+        try:
+            self.manager.select(path.stem)
+        except BibleError as exc:
+            logger.error("Módulo instalado, pero no seleccionado: %s", exc)
+            self.status.SetLabel(f"Instalada, pero no seleccionada: {exc}")
+        else:
+            self.status.SetLabel(f"Instalada: {bible.description}")
         if self.on_installed is not None:
             self.on_installed()
 

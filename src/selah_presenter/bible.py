@@ -4,15 +4,31 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import re
-import shutil
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from .storage import StorageError, atomic_write_bytes, atomic_write_json
+
+logger = logging.getLogger(__name__)
+
 _FOOTNOTE_RE = re.compile(r"<f>.*?</f>", re.DOTALL)
 _STRONG_RE = re.compile(r"<S>.*?</S>", re.DOTALL)
 _TAG_RE = re.compile(r"<[^>]+>")
+
+
+class BibleError(Exception):
+    """Error de gestión de una versión bíblica."""
+
+
+class BibleSettingsError(BibleError):
+    """No se pudo persistir la versión seleccionada."""
+
+
+class BibleFileConflictError(BibleError):
+    """Ya existe un módulo con el mismo nombre."""
 
 
 def clean_text(text: str) -> str:
@@ -87,17 +103,29 @@ class JsonBible(BibleVersion):
 
     def __init__(self, path: Path) -> None:
         data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not data:
+            raise ValueError(f"{path.name} no contiene libros")
         self._chapters: dict[int, dict[int, list[str]]] = {}
         self._books: list[BibleBook] = []
 
         for index, (name, info) in enumerate(data.items(), 1):
+            if not isinstance(name, str) or not isinstance(info, dict):
+                raise ValueError(f"{path.name}: libro inválido en la posición {index}")
+            chapters = info.get("chapters")
+            if not isinstance(chapters, dict):
+                raise ValueError(f"{path.name}: {name} no contiene capítulos")
+            parsed_chapters: dict[int, list[str]] = {}
+            for chapter, verses in chapters.items():
+                if not isinstance(verses, list) or not all(
+                    isinstance(verse, str) for verse in verses
+                ):
+                    raise ValueError(f"{path.name}: capítulo inválido en {name}")
+                parsed_chapters[int(chapter)] = list(verses)
+
             number = index * 10
-            abbr = info.get("abbr") or name[:3]
+            abbr = str(info.get("abbr") or name[:3])
             self._books.append(BibleBook(number, name, abbr))
-            self._chapters[number] = {
-                int(chapter): list(verses)
-                for chapter, verses in info["chapters"].items()
-            }
+            self._chapters[number] = parsed_chapters
 
         self._index = {book.number: book for book in self._books}
         self.meta = BibleMeta(
@@ -243,24 +271,24 @@ class BibleManager:
         json_path: Path | None,
         settings_path: Path,
     ) -> None:
-        self.bibles_dir = bibles_dir
+        self.bibles_dir = Path(bibles_dir)
         self.json_path = json_path
-        self.settings_path = settings_path
+        self.settings_path = Path(settings_path)
         self.versions: list[BibleVersion] = []
+        self.load_warnings: list[str] = []
         self.refresh()
 
     def refresh(self) -> None:
-        for version in self.versions:
-            close = getattr(version, "close", None)
-            if close is not None:
-                close()
-
+        self._close_versions()
+        self.load_warnings = []
         versions: list[BibleVersion] = []
         if self.json_path is not None and self.json_path.exists():
             try:
                 versions.append(JsonBible(self.json_path))
-            except (OSError, ValueError, KeyError):
-                pass
+            except (OSError, ValueError, KeyError) as exc:
+                warning = f"No se pudo cargar la Biblia JSON {self.json_path}: {exc}"
+                logger.warning(warning)
+                self.load_warnings.append(warning)
 
         if self.bibles_dir.exists():
             for path in sorted(self.bibles_dir.iterdir()):
@@ -268,10 +296,37 @@ class BibleManager:
                     continue
                 try:
                     versions.append(MyBibleBible(path))
-                except (sqlite3.Error, ValueError, OSError):
-                    continue
+                except (sqlite3.Error, ValueError, OSError) as exc:
+                    warning = f"No se pudo cargar el módulo {path.name}: {exc}"
+                    logger.warning(warning)
+                    self.load_warnings.append(warning)
 
-        self.versions = versions
+        unique: list[BibleVersion] = []
+        seen: set[str] = set()
+        for version in versions:
+            if version.meta.id in seen:
+                warning = (
+                    f"Se omitió {version.meta.name}: id duplicado {version.meta.id!r}"
+                )
+                logger.warning(warning)
+                self.load_warnings.append(warning)
+                close = getattr(version, "close", None)
+                if close is not None:
+                    close()
+                continue
+            seen.add(version.meta.id)
+            unique.append(version)
+        self.versions = unique
+
+    def _close_versions(self) -> None:
+        for version in self.versions:
+            close = getattr(version, "close", None)
+            if close is not None:
+                close()
+        self.versions = []
+
+    def close(self) -> None:
+        self._close_versions()
 
     def get(self, version_id: str | None) -> BibleVersion | None:
         if version_id is None:
@@ -285,10 +340,14 @@ class BibleManager:
         version_id = None
         if self.settings_path.exists():
             try:
-                version_id = json.loads(
-                    self.settings_path.read_text(encoding="utf-8")
-                ).get("version")
-            except (OSError, ValueError):
+                raw = json.loads(self.settings_path.read_text(encoding="utf-8"))
+                if not isinstance(raw, dict):
+                    raise ValueError("la configuración no es un objeto")
+                version_id = raw.get("version")
+                if version_id is not None and not isinstance(version_id, str):
+                    raise ValueError("el id de versión no es texto")
+            except (OSError, ValueError) as exc:
+                logger.warning("Configuración bíblica inválida: %s", exc)
                 version_id = None
 
         if self.get(version_id) is not None:
@@ -301,26 +360,53 @@ class BibleManager:
     def select(self, version_id: str) -> None:
         if self.get(version_id) is None:
             return
-        self.settings_path.parent.mkdir(parents=True, exist_ok=True)
-        self.settings_path.write_text(
-            json.dumps({"version": version_id}, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        try:
+            atomic_write_json(self.settings_path, {"version": version_id})
+        except StorageError as exc:
+            raise BibleSettingsError(
+                f"no se pudo guardar la versión bíblica: {exc}"
+            ) from exc
 
-    def install_file(self, source: Path) -> BibleVersion:
+    def install_file(self, source: Path, *, overwrite: bool = False) -> BibleVersion:
         source = source.expanduser().resolve()
-        probe = MyBibleBible(source)
-        probe.close()
+        try:
+            probe = MyBibleBible(source)
+            probe.close()
+        except (sqlite3.Error, ValueError, OSError) as exc:
+            raise BibleError(f"el módulo no es válido: {exc}") from exc
 
         self.bibles_dir.mkdir(parents=True, exist_ok=True)
-        destination = self.bibles_dir / source.name
-        if destination.resolve() != source:
-            shutil.copy2(source, destination)
+        destination = (self.bibles_dir / source.name).resolve()
+        if destination == source:
+            self.refresh()
+            version = self.get(destination.stem)
+            if version is None:
+                raise BibleError(f"No se pudo instalar {source.name}")
+            return version
+
+        if destination.exists() and not overwrite:
+            raise BibleFileConflictError(
+                f"ya existe un módulo llamado {destination.name}"
+            )
+        if destination.exists():
+            self._close_versions()
+
+        try:
+            payload = source.read_bytes()
+            atomic_write_bytes(
+                destination,
+                payload,
+                backup=overwrite,
+                overwrite=overwrite,
+            )
+        except (OSError, StorageError) as exc:
+            self.refresh()
+            raise BibleError(f"no se pudo instalar {source.name}: {exc}") from exc
 
         self.refresh()
         version = self.get(destination.stem)
         if version is None:
-            raise ValueError(f"No se pudo instalar {source.name}")
+            raise BibleError(f"No se pudo instalar {source.name}")
         return version
 
     def remove(self, version_id: str) -> bool:
@@ -328,10 +414,12 @@ class BibleManager:
         if version is None or version.meta.source != "MyBible":
             return False
         path = version.meta.path
-        close = getattr(version, "close", None)
-        if close is not None:
-            close()
-        if path is not None and path.exists():
-            path.unlink()
-        self.refresh()
+        try:
+            self._close_versions()
+            if path is not None and path.exists():
+                path.unlink()
+        except OSError as exc:
+            raise BibleError(f"no se pudo eliminar {version.meta.name}: {exc}") from exc
+        finally:
+            self.refresh()
         return True

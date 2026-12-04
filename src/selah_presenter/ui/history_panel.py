@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
     from .main_frame import MainFrame
 
 LIST_WILDCARD = "Lista (*.json)|*.json|Todos los archivos (*.*)|*.*"
+logger = logging.getLogger(__name__)
 
 
 def _subtitle(item: PlaylistItem) -> str:
@@ -176,7 +178,18 @@ class HistoryPanel(wx.Panel):
         row.set_thumbnail(bitmap)
 
     def _remove(self, item: PlaylistItem) -> None:
-        if self.store.remove(item):
+        try:
+            removed = self.store.remove(item)
+        except PlaylistError as exc:
+            logger.error("No se pudo actualizar el historial: %s", exc)
+            wx.MessageBox(
+                str(exc),
+                "No se pudo actualizar el historial",
+                wx.OK | wx.ICON_ERROR,
+                self,
+            )
+            return
+        if removed:
             self.refresh()
             self.app.show_status(f"Quitado del historial: {item.title}")
 
@@ -239,6 +252,16 @@ class HistoryPanel(wx.Panel):
         )
         if answer != wx.YES:
             return
-        self.store.clear()
+        try:
+            self.store.clear()
+        except PlaylistError as exc:
+            logger.error("No se pudo limpiar el historial: %s", exc)
+            wx.MessageBox(
+                str(exc),
+                "No se pudo limpiar el historial",
+                wx.OK | wx.ICON_ERROR,
+                self,
+            )
+            return
         self.refresh()
         self.app.show_status("Historial vaciado")

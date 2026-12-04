@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 import wx
 
-from ..bible import BibleBook, BibleManager, BibleVersion
+from ..bible import BibleBook, BibleError, BibleManager, BibleVersion
 from ..config import (
     BIBLE_PATH,
     BIBLE_SETTINGS_PATH,
@@ -14,7 +15,7 @@ from ..config import (
     CONTENT_PATH,
     DATA_ROOT,
 )
-from ..content_store import ContentItem, ContentStore
+from ..content_store import ContentItem, ContentStore, ContentStoreError
 from ..playlist import ItemKind
 from .bible_manager import BibleManagerDialog
 
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
     from .main_frame import MainFrame
 
 SEED_PATH = DATA_ROOT / "Contenido" / "contenido.json"
+logger = logging.getLogger(__name__)
 
 
 class QuotesTab(wx.Panel):
@@ -37,7 +39,7 @@ class QuotesTab(wx.Panel):
 
         self._build_ui()
         self._refresh_saved()
-        self._load_versions()
+        self._load_versions(refresh=False)
 
     # ---- Interfaz -----------------------------------
 
@@ -175,9 +177,10 @@ class QuotesTab(wx.Panel):
 
     # ---- Versiones de la Biblia ---------------------
 
-    def _load_versions(self) -> None:
+    def _load_versions(self, *, refresh: bool = True) -> None:
         self._loading_versions = True
-        self.manager.refresh()
+        if refresh:
+            self.manager.refresh()
         versions = self.manager.versions
         self.version_choice.Set(
             [
@@ -213,6 +216,10 @@ class QuotesTab(wx.Panel):
         self.version_choice.SetSelection(selected_index)
         self.version_choice.Enable()
         self._set_version(versions[selected_index])
+        if self.manager.load_warnings:
+            self.bible_status.SetLabel(
+                f"{len(self.manager.load_warnings)} módulo(s) no se pudieron cargar"
+            )
         self._loading_versions = False
 
     def _set_version(self, version: BibleVersion) -> None:
@@ -259,16 +266,37 @@ class QuotesTab(wx.Panel):
         if index == wx.NOT_FOUND or index >= len(self.manager.versions):
             return
         version = self.manager.versions[index]
-        self.manager.select(version.meta.id)
+        try:
+            self.manager.select(version.meta.id)
+        except BibleError as exc:
+            logger.error("No se pudo guardar la versión bíblica: %s", exc)
+            wx.MessageBox(
+                str(exc),
+                "No se pudo guardar la versión",
+                wx.OK | wx.ICON_ERROR,
+                self,
+            )
+            self._load_versions(refresh=False)
+            return
         self._set_version(version)
 
+    def _refresh_after_bible_change(self) -> None:
+        self._load_versions(refresh=False)
+
     def _manage_bibles(self, _event: wx.CommandEvent) -> None:
-        dialog = BibleManagerDialog(self, self.manager, on_change=self._load_versions)
+        dialog = BibleManagerDialog(
+            self,
+            self.manager,
+            on_change=self._refresh_after_bible_change,
+        )
         try:
             dialog.ShowModal()
         finally:
             dialog.Destroy()
-        self._load_versions()
+        self._load_versions(refresh=False)
+
+    def close(self) -> None:
+        self.manager.close()
 
     # ---- Biblia -------------------------------------
 
@@ -367,7 +395,17 @@ class QuotesTab(wx.Panel):
         verse = self._verse_value()
         reference = self.version.reference(book.number, chapter, verse)
         text = self.version.verse(book.number, chapter, verse)
-        self.store.add(ContentItem("versiculo", reference, text))
+        try:
+            self.store.add(ContentItem("versiculo", reference, text))
+        except ContentStoreError as exc:
+            logger.error("No se pudo guardar la cita: %s", exc)
+            wx.MessageBox(
+                str(exc),
+                "No se pudo guardar la cita",
+                wx.OK | wx.ICON_ERROR,
+                self,
+            )
+            return
         self._refresh_saved()
         self.app.show_status(f"Guardado: {reference}")
 
@@ -393,7 +431,17 @@ class QuotesTab(wx.Panel):
         index = self._selected_saved_index()
         if index is None:
             return
-        self.store.remove(index)
+        try:
+            self.store.remove(index)
+        except ContentStoreError as exc:
+            logger.error("No se pudo eliminar la cita: %s", exc)
+            wx.MessageBox(
+                str(exc),
+                "No se pudo eliminar la cita",
+                wx.OK | wx.ICON_ERROR,
+                self,
+            )
+            return
         self._refresh_saved()
 
     def _add_item(self, _event: wx.CommandEvent) -> None:
@@ -403,7 +451,17 @@ class QuotesTab(wx.Panel):
             self.app.show_status("El título y el contenido son obligatorios")
             return
         kind = "versiculo" if self.kind_choice.GetSelection() == 0 else "texto"
-        self.store.add(ContentItem(kind, title, body))
+        try:
+            self.store.add(ContentItem(kind, title, body))
+        except ContentStoreError as exc:
+            logger.error("No se pudo agregar el texto: %s", exc)
+            wx.MessageBox(
+                str(exc),
+                "No se pudo agregar el texto",
+                wx.OK | wx.ICON_ERROR,
+                self,
+            )
+            return
         self.title_ctrl.SetValue("")
         self.body_ctrl.SetValue("")
         self._refresh_saved()

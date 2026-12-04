@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import wx
@@ -36,6 +37,8 @@ QUOTES_PAGE = 1
 VIDEOS_PAGE = 2
 
 HISTORY_WIDTH = 380
+
+logger = logging.getLogger(__name__)
 
 
 class MainFrame(wx.Frame):
@@ -83,6 +86,18 @@ class MainFrame(wx.Frame):
             self.show_status(
                 f"mpv no disponible: {self.controller.audio.error or 'libmpv no encontrada'}"
             )
+
+        warnings = [
+            warning
+            for warning in (
+                self.history.load_warning,
+                self.quotes_tab.store.load_warning,
+                *self.quotes_tab.manager.load_warnings,
+            )
+            if warning
+        ]
+        if warnings:
+            wx.CallAfter(self._show_startup_warnings, warnings)
 
         if initial_targets:
             wx.CallAfter(self.enqueue_targets, initial_targets)
@@ -132,8 +147,23 @@ class MainFrame(wx.Frame):
     # ---- Historial y reproducción --------------------
 
     def record_item(self, item: PlaylistItem) -> None:
-        self.history.add(item)
+        try:
+            self.history.add(item)
+        except PlaylistError as exc:
+            logger.error("No se pudo guardar el historial: %s", exc)
+            self.show_status(f"No se pudo guardar el historial: {exc}")
         self.history_panel.refresh()
+
+    def _show_startup_warnings(self, warnings: list[str]) -> None:
+        message = "\n\n".join(dict.fromkeys(warnings))
+        logger.warning("Advertencias al iniciar:\n%s", message)
+        self.show_status("Se recuperaron datos; revisa el log")
+        wx.MessageBox(
+            message,
+            "Datos recuperados",
+            wx.OK | wx.ICON_WARNING,
+            self,
+        )
 
     def play_hymn(self, hymn, *, project: bool = False) -> None:
         self.record_item(hymn_item(hymn))
@@ -305,6 +335,7 @@ class MainFrame(wx.Frame):
     def _on_close(self, _event: wx.CloseEvent) -> None:
         self.instance.close()
         self.controller.close()
+        self.quotes_tab.close()
         if self.projection is not None:
             self.projection.destroy()
             self.projection = None

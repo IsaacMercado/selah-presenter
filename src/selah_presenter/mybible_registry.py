@@ -4,20 +4,23 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import tempfile
 import urllib.request
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .bible import MyBibleBible
+from .bible import BibleFileConflictError, MyBibleBible
+from .storage import StorageConflictError, StorageError, atomic_write_bytes
 
 USER_AGENT = "selah-presenter/0.1"
 REGISTRY_URLS = (
     "https://mybible.zone/repository/registry/registry.zip",
-    "http://myb.1gb.ru/registry.zip",
     "https://mybible.infoo.pro/registry.zip",
-    "http://mph4.ru/registry.zip",
 )
+MAX_REGISTRY_BYTES = 8 * 1024 * 1024
+MAX_MODULE_BYTES = 64 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -45,10 +48,24 @@ class Registry:
     bibles: list[CatalogBible]
 
 
-def _download_bytes(url: str, timeout: float) -> bytes:
+def _download_bytes(url: str, timeout: float, max_bytes: int) -> bytes:
+    if not url.lower().startswith("https://"):
+        raise ValueError(f"URL no segura: {url}")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read()
+        if not response.geturl().lower().startswith("https://"):
+            raise ValueError("la descarga terminó en una URL no segura")
+        declared = response.headers.get("Content-Length")
+        if declared is not None and int(declared) > max_bytes:
+            raise ValueError(f"la descarga excede {max_bytes} bytes")
+        chunks: list[bytes] = []
+        total = 0
+        while chunk := response.read(64 * 1024):
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError(f"la descarga excede {max_bytes} bytes")
+            chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _languages(module: dict) -> set[str]:
@@ -74,12 +91,12 @@ def _description(module: dict) -> str:
 def _resolve_urls(module: dict, hosts: dict[str, str]) -> tuple[str, ...]:
     resolved: list[str] = []
     for template in module.get("url") or []:
-        if template.startswith(("http://", "https://")):
+        if template.startswith("https://"):
             resolved.append(template)
             continue
         for alias, host in hosts.items():
             prefix = f"{{{alias}}}"
-            if template.startswith(prefix):
+            if template.startswith(prefix) and host.startswith("https://"):
                 filename = template[len(prefix) :]
                 resolved.append(host.replace("%s", filename))
                 break
@@ -127,7 +144,7 @@ def fetch_registry(timeout: float = 60) -> Registry:
     errors: list[str] = []
     for url in REGISTRY_URLS:
         try:
-            payload = _download_bytes(url, timeout)
+            payload = _download_bytes(url, timeout, MAX_REGISTRY_BYTES)
             with zipfile.ZipFile(io.BytesIO(payload)) as archive:
                 names = [
                     name
@@ -136,7 +153,10 @@ def fetch_registry(timeout: float = 60) -> Registry:
                 ]
                 if not names:
                     raise ValueError("El registro no contiene un JSON")
-                raw = archive.read(names[0])
+                entry = archive.getinfo(names[0])
+                if entry.file_size > MAX_REGISTRY_BYTES:
+                    raise ValueError("El JSON del registro excede el tamaño permitido")
+                raw = archive.read(entry)
             data = json.loads(raw.decode("utf-8-sig"))
             return parse_registry(data)
         except Exception as exc:  # noqa: BLE001 - se prueban varios espejos
@@ -146,23 +166,28 @@ def fetch_registry(timeout: float = 60) -> Registry:
     )
 
 
-def download_catalog_bible(
-    bible: CatalogBible, destination_dir: Path, timeout: float = 120
-) -> Path:
-    destination_dir = destination_dir.expanduser().resolve()
-    payload = None
-    errors: list[str] = []
-    for url in bible.urls:
-        try:
-            payload = _download_bytes(url, timeout)
-            break
-        except Exception as exc:  # noqa: BLE001 - se prueban varios hosts
-            errors.append(f"{url}: {exc}")
+def catalog_bible_path(bible: CatalogBible, destination_dir: Path) -> Path:
+    """Calcula el destino del módulo sin permitir rutas fuera del directorio."""
+    directory = destination_dir.expanduser().resolve()
+    safe_name = bible.filename
+    if (
+        not safe_name
+        or safe_name in {".", ".."}
+        or "." in safe_name
+        or "/" in safe_name
+        or "\\" in safe_name
+    ):
+        raise ValueError(f"nombre de módulo inválido: {bible.filename!r}")
+    return (directory / f"{safe_name}.SQLite3").resolve()
 
-    if payload is None:
-        raise RuntimeError("No se pudo descargar el módulo:\n" + "\n".join(errors))
 
-    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+def _module_payload(payload: bytes, bible: CatalogBible) -> bytes:
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(payload))
+    except zipfile.BadZipFile as exc:
+        raise ValueError("el paquete descargado no es un ZIP válido") from exc
+
+    with archive:
         names = archive.namelist()
         preferred = f"{bible.filename}.SQLite3".casefold()
         candidates = [name for name in names if name.casefold() == preferred]
@@ -177,18 +202,72 @@ def download_catalog_bible(
             raise ValueError(
                 f"El paquete de {bible.abbreviation} no contiene un módulo .SQLite3"
             )
-        module_bytes = archive.read(candidates[0])
+        entry = archive.getinfo(candidates[0])
+        if entry.file_size > MAX_MODULE_BYTES:
+            raise ValueError(
+                f"El módulo de {bible.abbreviation} excede el tamaño permitido"
+            )
+        return archive.read(entry)
 
-    destination_dir.mkdir(parents=True, exist_ok=True)
-    safe_name = bible.filename.replace("/", "_").replace("\\", "_")
-    destination = (destination_dir / f"{safe_name}.SQLite3").resolve()
-    destination.write_bytes(module_bytes)
 
+def download_catalog_bible(
+    bible: CatalogBible,
+    destination_dir: Path,
+    timeout: float = 120,
+    *,
+    overwrite: bool = False,
+) -> Path:
+    destination = catalog_bible_path(bible, destination_dir)
+    if destination.exists() and not overwrite:
+        raise BibleFileConflictError(f"ya existe un módulo llamado {destination.name}")
+
+    urls = tuple(url for url in bible.urls if url.lower().startswith("https://"))
+    if not urls:
+        raise ValueError("el catálogo no ofrece una URL HTTPS para este módulo")
+
+    payload = None
+    errors: list[str] = []
+    for url in urls:
+        try:
+            payload = _download_bytes(url, timeout, MAX_MODULE_BYTES)
+            break
+        except Exception as exc:  # noqa: BLE001 - se prueban varios hosts
+            errors.append(f"{url}: {exc}")
+
+    if payload is None:
+        raise RuntimeError("No se pudo descargar el módulo:\n" + "\n".join(errors))
+
+    module_bytes = _module_payload(payload, bible)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    temporary: Path | None = None
     try:
-        probe = MyBibleBible(destination)
+        with tempfile.NamedTemporaryFile(
+            dir=destination.parent,
+            prefix=f".{destination.stem}-",
+            suffix=".tmp",
+            delete=False,
+        ) as file:
+            file.write(module_bytes)
+            file.flush()
+            os.fsync(file.fileno())
+            temporary = Path(file.name)
+
+        probe = MyBibleBible(temporary)
         probe.close()
-    except Exception:
-        destination.unlink(missing_ok=True)
-        raise
+        try:
+            atomic_write_bytes(
+                destination,
+                module_bytes,
+                backup=overwrite,
+                overwrite=overwrite,
+            )
+        except StorageConflictError as exc:
+            raise BibleFileConflictError(str(exc)) from exc
+        except StorageError as exc:
+            raise RuntimeError(f"No se pudo publicar el módulo: {exc}") from exc
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
     return destination
