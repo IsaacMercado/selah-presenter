@@ -56,29 +56,33 @@ class StartupResult(StrEnum):
     UNAVAILABLE = "unavailable"
 
 
-def _token() -> str:
+def _token(identity: Path | None = None) -> str:
     """Identidad estable de los datos mutables compartidos."""
-    return hashlib.sha1(str(DATA_DIR).encode("utf-8")).hexdigest()[:10]
+    return hashlib.sha1(
+        str(Path(identity) if identity is not None else DATA_DIR).encode("utf-8")
+    ).hexdigest()[:10]
 
 
-def _legacy_token() -> str:
+def _legacy_token(media_root: Path | None = None) -> str:
     """Identidad usada por las versiones anteriores basadas en DATA_ROOT."""
-    return hashlib.sha1(str(DATA_ROOT).encode("utf-8")).hexdigest()[:10]
+    return hashlib.sha1(
+        str(Path(media_root) if media_root is not None else DATA_ROOT).encode("utf-8")
+    ).hexdigest()[:10]
 
 
-def default_address() -> Path:
+def default_address(identity: Path | None = None) -> Path:
     """Socket actual, único por instalación de datos mutables."""
-    return Path(tempfile.gettempdir()) / f"selah-presenter-{_token()}.sock"
+    return Path(tempfile.gettempdir()) / f"selah-presenter-{_token(identity)}.sock"
 
 
-def legacy_address() -> Path:
+def legacy_address(media_root: Path | None = None) -> Path:
     """Socket usado por versiones anteriores durante la migración."""
-    return Path(tempfile.gettempdir()) / f"himnario-wx-{_legacy_token()}.sock"
+    return Path(tempfile.gettempdir()) / f"himnario-wx-{_legacy_token(media_root)}.sock"
 
 
-def default_lock_path() -> Path:
+def default_lock_path(identity: Path | None = None) -> Path:
     """Lock de proceso para los datos mutables compartidos."""
-    return Path(tempfile.gettempdir()) / f"selah-presenter-{_token()}.lock"
+    return Path(tempfile.gettempdir()) / f"selah-presenter-{_token(identity)}.lock"
 
 
 def _port_file(address: Path) -> Path:

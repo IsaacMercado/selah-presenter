@@ -8,14 +8,8 @@ from pathlib import Path
 
 import wx
 
-from ..config import (
-    EXT_XML_PATH,
-    HISTORY_PATH,
-    LETTERS_DIR,
-    MEDIA_DIR,
-    THUMBNAILS_DIR,
-)
 from ..library import HymnLibrary
+from ..paths import AppPaths
 from ..playlist import (
     ItemKind,
     PlaylistError,
@@ -48,15 +42,24 @@ class MainFrame(wx.Frame):
         initial_targets: list[str] | None = None,
         *,
         instance_inbox: queue.SimpleQueue[dict] | None = None,
+        paths: AppPaths | None = None,
     ) -> None:
         super().__init__(None, title="Selah Presenter", size=(1440, 860))
         self.SetMinSize((1120, 700))
         self._instance_inbox = instance_inbox or queue.SimpleQueue()
+        self.paths = paths or AppPaths.discover()
         self.tasks = TaskManager(wx.CallAfter)
 
-        self.library = HymnLibrary(EXT_XML_PATH, LETTERS_DIR, MEDIA_DIR)
-        self.history = PlaylistStore(HISTORY_PATH)
-        self.thumbnails = ThumbnailCache(THUMBNAILS_DIR, tasks=self.tasks)
+        self.library = HymnLibrary(
+            self.paths.ext_xml_path,
+            self.paths.letters_dir,
+            self.paths.media_dir,
+        )
+        self.history = PlaylistStore(self.paths.history_path)
+        self.thumbnails = ThumbnailCache(
+            self.paths.thumbnails_dir,
+            tasks=self.tasks,
+        )
         self.controller = PlaybackController(self)
         self.projection: ProjectionFrame | None = None
 
@@ -122,7 +125,8 @@ class MainFrame(wx.Frame):
     def ensure_projection(self) -> ProjectionFrame:
         if self.projection is None:
             self.projection = ProjectionFrame(
-                on_video_stopped=self.controller.on_projection_video_stopped
+                on_video_stopped=self.controller.on_projection_video_stopped,
+                overlay_base=self.paths.cache_overlay_path,
             )
         return self.projection
 

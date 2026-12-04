@@ -71,3 +71,24 @@ jobs:
           name: distributions
           path: dist/
           if-no-files-found: error
+
+      - name: Smoke test installed wheel
+        env:
+          SELAH_PRESENTER_USER_DATA: ${{ runner.temp }}/selah-user
+          SELAH_PRESENTER_CONFIG: ${{ runner.temp }}/selah-config
+          SELAH_PRESENTER_CACHE: ${{ runner.temp }}/selah-cache
+          SELAH_PRESENTER_LOG_DIR: ${{ runner.temp }}/selah-logs
+        run: |
+          uv venv "$RUNNER_TEMP/wheel-smoke"
+          PYTHON="$RUNNER_TEMP/wheel-smoke/bin/python"
+          uv pip install --python "$PYTHON" platformdirs
+          uv pip install --python "$PYTHON" --no-deps dist/*.whl
+          "$RUNNER_TEMP/wheel-smoke/bin/selah-presenter" --help
+          "$PYTHON" -m selah_presenter.backgrounds list >/dev/null
+          "$PYTHON" -c "
+          from selah_presenter.paths import AppPaths
+          paths = AppPaths.discover()
+          paths.prepare()
+          assert str(paths.user_data_dir).startswith('$RUNNER_TEMP')
+          print(paths.user_data_dir)
+          "

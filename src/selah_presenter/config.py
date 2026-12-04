@@ -1,76 +1,60 @@
-"""Rutas y configuración global."""
+"""Rutas y configuración global.
+
+Este módulo conserva los nombres históricos para consumidores internos y
+pruebas. La aplicación construye e inyecta su propio :class:`AppPaths`.
+"""
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
+from .paths import ENV_PREFIX, LEGACY_ENV_PREFIX, AppPaths
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_PATHS = AppPaths.discover()
+PROJECT_ROOT = DEFAULT_PATHS.project_root
 
-ENV_PREFIX = "SELAH_PRESENTER"
-LEGACY_ENV_PREFIX = "HIMNARIO"
-
-
-def _env(name: str) -> str | None:
-    """Lee la variable nueva y acepta la antigua durante la migración."""
-    current = os.environ.get(f"{ENV_PREFIX}_{name}")
-    if current is not None:
-        return current
-    return os.environ.get(f"{LEGACY_ENV_PREFIX}_{name}")
-
-
-def _first_existing(*paths: Path) -> Path:
-    """Devuelve la primera ruta que existe; si no, la primera candidata."""
-    for path in paths:
-        if path.exists():
-            return path
-    return paths[0]
-
-
-# Por defecto se reutiliza el proyecto hermano `../himnario`. Si allí faltan
-# las letras o la música, se usan las copias locales de este proyecto.
 SIBLING_ROOT = PROJECT_ROOT.parent / "himnario"
-LOCAL_DATA_DIR = PROJECT_ROOT / "data"
-ENV_DATA_ROOT = _env("DATA")
+LOCAL_DATA_DIR = DEFAULT_PATHS.legacy_data_dir
+ENV_DATA_ROOT = None  # Conservado por compatibilidad; usar DEFAULT_PATHS.media_root.
 
-if ENV_DATA_ROOT:
-    DATA_ROOT = Path(ENV_DATA_ROOT).expanduser().resolve()
-    EXT_XML_PATH = DATA_ROOT / "data.xml"
-    LETTERS_DIR = DATA_ROOT / "Letra"
-    MEDIA_DIR = DATA_ROOT / "Musica"
-    BIBLE_PATH = DATA_ROOT / "Biblia" / "rv1960.json"
-else:
-    DATA_ROOT = SIBLING_ROOT.resolve()
-    # El extractor escribe en `data/data.xml`.
-    EXT_XML_PATH = LOCAL_DATA_DIR / "data.xml"
-    LETTERS_DIR = _first_existing(
-        DATA_ROOT / "Letra",
-        LOCAL_DATA_DIR / "Letra",
-    )
-    MEDIA_DIR = _first_existing(
-        DATA_ROOT / "Musica",
-        LOCAL_DATA_DIR / "Musica",
-    )
-    BIBLE_PATH = _first_existing(
-        DATA_ROOT / "Biblia" / "rv1960.json",
-        LOCAL_DATA_DIR / "bibles" / "rv1960.json",
-    )
+DATA_ROOT = DEFAULT_PATHS.media_root
+EXT_XML_PATH = DEFAULT_PATHS.ext_xml_path
+LETTERS_DIR = DEFAULT_PATHS.letters_dir
+MEDIA_DIR = DEFAULT_PATHS.media_dir
+BIBLE_PATH = DEFAULT_PATHS.bible_json_path
 
-# Contenido editable de la app (citas y textos). Se siembra desde el himnario
-# la primera vez, pero se guarda aparte para no modificar el otro proyecto.
-DATA_DIR = LOCAL_DATA_DIR
-CONTENT_PATH = Path(_env("CONTENT") or DATA_DIR / "contenido.json")
-BIBLES_DIR = DATA_DIR / "bibles"
-BIBLE_SETTINGS_PATH = DATA_DIR / "bible_settings.json"
+DATA_DIR = DEFAULT_PATHS.user_data_dir
+CONTENT_PATH = DEFAULT_PATHS.content_path
+BIBLES_DIR = DEFAULT_PATHS.bibles_dir
+BIBLE_SETTINGS_PATH = DEFAULT_PATHS.bible_settings_path
 
-# Historial de lo mostrado en pantalla, listas guardadas y miniaturas de YouTube.
-HISTORY_PATH = Path(_env("HISTORY") or DATA_DIR / "historial.json")
-THUMBNAILS_DIR = DATA_DIR / "thumbnails"
+HISTORY_PATH = DEFAULT_PATHS.history_path
+THUMBNAILS_DIR = DEFAULT_PATHS.thumbnails_dir
 
-# Texto superpuesto a un video de fondo (se genera como subtítulo ASS).
-CACHE_DIR = DATA_DIR / "cache"
-OVERLAY_PATH = CACHE_DIR / "texto.ass"
+CACHE_DIR = DEFAULT_PATHS.cache_dir
+OVERLAY_PATH = DEFAULT_PATHS.cache_overlay_path
 
-# Diagnóstico local. La carpeta completa `data/` está ignorada por Git.
-LOG_DIR = DATA_DIR / "logs"
-LOG_PATH = LOG_DIR / "selah-presenter.log"
+LOG_DIR = DEFAULT_PATHS.log_dir
+LOG_PATH = DEFAULT_PATHS.log_path
+
+__all__ = [
+    "BIBLE_PATH",
+    "BIBLE_SETTINGS_PATH",
+    "BIBLES_DIR",
+    "CACHE_DIR",
+    "CONTENT_PATH",
+    "DATA_DIR",
+    "DATA_ROOT",
+    "ENV_DATA_ROOT",
+    "ENV_PREFIX",
+    "EXT_XML_PATH",
+    "HISTORY_PATH",
+    "LEGACY_ENV_PREFIX",
+    "LETTERS_DIR",
+    "LOCAL_DATA_DIR",
+    "LOG_DIR",
+    "LOG_PATH",
+    "MEDIA_DIR",
+    "OVERLAY_PATH",
+    "PROJECT_ROOT",
+    "SIBLING_ROOT",
+    "THUMBNAILS_DIR",
+]

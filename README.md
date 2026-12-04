@@ -112,12 +112,12 @@ partes:
   panel; en ellas solo quedan los botones que *inician* la reproducción
   (`Reproducir`, `Proyectar`).
 
-El historial se guarda solo en `data/historial.json` (se puede cambiar con
-`SELAH_PRESENTER_HISTORY`) y se restaura al abrir. Las listas exportadas usan el
-mismo formato JSON, así que también sirven como respaldo. Las miniaturas de
-YouTube se descargan en segundo plano y se cachean en `data/thumbnails/`, con
-límites LRU en memoria y disco, TTL de siete días y reintento tras fallos. Todas
-las filas que esperan una misma miniatura reciben la imagen cuando termina.
+El historial se guarda en el directorio de datos del usuario y se restaura al
+abrir. Las listas exportadas usan el mismo formato JSON, así que también sirven
+como respaldo. Las miniaturas de YouTube se descargan en segundo plano y se
+cachean en el directorio de caché del usuario, con límites LRU en memoria y
+disco, TTL de siete días y reintento tras fallos. Todas las filas que esperan una
+misma miniatura reciben la imagen cuando termina.
 
 El modelo es `PlaylistItem` (`src/selah_presenter/playlist.py`): `kind`
 (himno, versículo, texto, video, YouTube), `title`, `ref`, `subtitle`, `body`,
@@ -147,21 +147,42 @@ himnario/
   Contenido/contenido.json
 ```
 
-Las citas editables se guardan en `data/contenido.json` de este proyecto. La
-primera vez se siembran desde `../himnario/Contenido/contenido.json`; así no se
-modifica el otro proyecto. Se puede cambiar con `SELAH_PRESENTER_CONTENT`.
+Los recursos del himnario siguen siendo de solo lectura. Los datos editables se
+guardan por usuario mediante `platformdirs`:
+
+- Datos: citas, historial y Biblias.
+- Configuración: versión bíblica seleccionada.
+- Caché: miniaturas y ASS temporal.
+- Logs: diagnóstico rotativo.
+
+En Linux, por ejemplo, las ubicaciones por defecto son
+`~/.local/share/selah-presenter/`, `~/.config/selah-presenter/`,
+`~/.cache/selah-presenter/` y `~/.local/state/selah-presenter/log/`. En una
+instalación nueva se copian los datos editables que existan en el antiguo
+`data/` del proyecto; el original no se modifica ni se elimina.
+
+Las citas se siembran desde `../himnario/Contenido/contenido.json` la primera
+vez. La RV1960 en JSON de `../himnario/Biblia/` se mantiene como versión
+integrada.
+
+Variables disponibles:
+
+- `SELAH_PRESENTER_DATA`: árbol de medios del himnario.
+- `SELAH_PRESENTER_USER_DATA`: raíz de datos editables.
+- `SELAH_PRESENTER_CONFIG`: configuración.
+- `SELAH_PRESENTER_CACHE`: caché.
+- `SELAH_PRESENTER_LOG_DIR`: logs.
+- `SELAH_PRESENTER_CONTENT`, `SELAH_PRESENTER_HISTORY`,
+  `SELAH_PRESENTER_BIBLES` y `SELAH_PRESENTER_THUMBNAILS`: overrides puntuales.
 
 Las variables antiguas `HIMNARIO_DATA`, `HIMNARIO_CONTENT`,
 `HIMNARIO_HISTORY` y `HIMNARIO_NATIVE_WAYLAND` siguen aceptándose durante la
 migración. Si ambas variantes están definidas, gana la que empieza por
-`SELAH_PRESENTER_`.
+`SELAH_PRESENTER_`. Las rutas relativas se resuelven contra el directorio actual
+y `~` se expande al home del usuario.
 
-Las Biblias descargadas se guardan en `data/bibles/` y la versión seleccionada
-en `data/bible_settings.json`. La RV1960 en JSON de `../himnario/Biblia/` se
-mantiene como versión integrada.
-
-Los errores y eventos de diagnóstico se registran en
-`data/logs/selah-presenter.log`, con rotación automática.
+Los errores y eventos de diagnóstico se registran en el directorio de logs con
+rotación automática.
 
 El historial, las citas y la configuración bíblica se guardan mediante archivos
 temporales y reemplazo atómico. Se conserva una copia `.bak` de la última
@@ -263,6 +284,20 @@ los tiempos del XML sean exactos.
 
 `scripts/uv` solo es necesario para compilar wxPython (usa el wxWidgets de
 Homebrew). Si el wheel ya está en la caché de uv, `uv run` funciona igual.
+
+## Requisitos del sistema
+
+- Python 3.12 o posterior.
+- wxPython 4.3.2; en Linux puede requerir compilación y cabeceras GTK/GL.
+- `mpv` y `libmpv` para audio y video.
+- `ffmpeg` para el generador de fondos y el extractor de tiempos.
+- OpenGL 3.3 para generar fondos animados.
+- X11/XWayland para incrustar video; Wayland nativo usa una ventana externa.
+- Fuente `DejaVu Sans` para los subtítulos ASS.
+- Conexión a Internet para YouTube y el catálogo de Biblias.
+
+Las dependencias Python se instalan con `uv` desde `pyproject.toml` y
+`uv.lock`. El wheel no incluye los binarios del sistema.
 
 ## Pruebas
 

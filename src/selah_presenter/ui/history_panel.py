@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 
 import wx
 
-from ..config import DATA_DIR
 from ..playlist import ItemKind, PlaylistError, PlaylistItem
 from .media_row import MediaRow, RowAction
 from .player_panel import PlayerPanel
@@ -199,7 +198,7 @@ class HistoryPanel(wx.Panel):
         dialog = wx.FileDialog(
             self,
             "Guardar lista",
-            defaultDir=str(DATA_DIR),
+            defaultDir=str(self.app.paths.user_data_dir),
             defaultFile="lista.json",
             wildcard=LIST_WILDCARD,
             style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT,
@@ -222,7 +221,7 @@ class HistoryPanel(wx.Panel):
         dialog = wx.FileDialog(
             self,
             "Cargar lista",
-            defaultDir=str(DATA_DIR),
+            defaultDir=str(self.app.paths.user_data_dir),
             wildcard=LIST_WILDCARD,
             style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST,
         )

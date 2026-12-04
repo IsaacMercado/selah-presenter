@@ -6,7 +6,6 @@ import argparse
 import queue
 import sys
 
-from .config import DATA_ROOT, EXT_XML_PATH, LOG_PATH
 from .instance import (
     DeliveryResult,
     InstanceServerGroup,
@@ -19,6 +18,7 @@ from .instance import (
     legacy_address,
 )
 from .logging_setup import configure_logging, install_exception_hooks
+from .paths import AppPaths
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -42,16 +42,29 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     targets = [str(target) for target in args.targets]
 
-    logger = configure_logging(LOG_PATH)
+    paths = AppPaths.discover()
+    logger = configure_logging(paths.log_path)
     install_exception_hooks(logger)
-    logger.info("Iniciando Selah Presenter; datos en %s", DATA_ROOT)
+    logger.info(
+        "Iniciando Selah Presenter; datos de usuario en %s; medios en %s",
+        paths.user_data_dir,
+        paths.media_root,
+    )
+    try:
+        paths.prepare(logger)
+    except OSError as exc:
+        logger.exception("No se pudieron preparar las rutas de la aplicación")
+        print(f"No se pudieron crear las carpetas de datos: {exc}", file=sys.stderr)
+        return
 
     payload = (
         {"action": "enqueue", "targets": targets} if targets else {"action": "activate"}
     )
-    lock = ProcessLock(default_lock_path())
+    address = default_address(paths.user_data_dir)
+    old_address = legacy_address(paths.media_root)
+    lock = ProcessLock(default_lock_path(paths.user_data_dir))
     server: InstanceServerGroup | None = None
-    addresses = (default_address(), legacy_address())
+    addresses = (address, old_address)
 
     try:
         startup = acquire_primary(lock, payload, addresses)
@@ -70,7 +83,7 @@ def main(argv: list[str] | None = None) -> None:
 
         # Una versión anterior no conoce este lock. Si sigue viva, se le
         # reenvía el pedido y se libera el lock sin abrir una segunda UI.
-        if deliver_message(payload, address=legacy_address()) is DeliveryResult.SENT:
+        if deliver_message(payload, address=old_address) is DeliveryResult.SENT:
             logger.info("Solicitud reenviada a una versión anterior en ejecución")
             print(
                 "Reenviado a una versión anterior de Selah Presenter.",
@@ -81,8 +94,8 @@ def main(argv: list[str] | None = None) -> None:
         inbox: queue.SimpleQueue[dict] = queue.SimpleQueue()
         server = InstanceServerGroup(
             inbox.put,
-            addresses=(default_address(),),
-            legacy_addresses=(legacy_address(),),
+            addresses=(address,),
+            legacy_addresses=(old_address,),
         )
         if not server.start():
             for address in addresses:
@@ -108,18 +121,22 @@ def main(argv: list[str] | None = None) -> None:
 
         app = wx.App(False)
 
-        if not EXT_XML_PATH.exists():
-            logger.error("No se encontró el himnario en %s", EXT_XML_PATH)
+        if not paths.ext_xml_path.exists():
+            logger.error("No se encontró el himnario en %s", paths.ext_xml_path)
             wx.MessageBox(
-                f"No se encontró el himnario en:\n{EXT_XML_PATH}\n\n"
-                f"Data root actual: {DATA_ROOT}\n"
+                f"No se encontró el himnario en:\n{paths.ext_xml_path}\n\n"
+                f"Data root actual: {paths.media_root}\n"
                 "Define SELAH_PRESENTER_DATA con la ruta correcta.",
                 "Selah Presenter",
                 wx.OK | wx.ICON_ERROR,
             )
             return
 
-        frame = MainFrame(initial_targets=targets, instance_inbox=inbox)
+        frame = MainFrame(
+            initial_targets=targets,
+            instance_inbox=inbox,
+            paths=paths,
+        )
         frame.Show()
         app.MainLoop()
         logger.info("Selah Presenter finalizado")

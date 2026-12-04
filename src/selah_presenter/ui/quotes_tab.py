@@ -8,13 +8,6 @@ from typing import TYPE_CHECKING
 import wx
 
 from ..bible import BibleBook, BibleError, BibleManager, BibleVersion
-from ..config import (
-    BIBLE_PATH,
-    BIBLE_SETTINGS_PATH,
-    BIBLES_DIR,
-    CONTENT_PATH,
-    DATA_ROOT,
-)
 from ..content_store import ContentItem, ContentStore, ContentStoreError
 from ..playlist import ItemKind
 from .bible_manager import BibleManagerDialog
@@ -22,7 +15,6 @@ from .bible_manager import BibleManagerDialog
 if TYPE_CHECKING:
     from .main_frame import MainFrame
 
-SEED_PATH = DATA_ROOT / "Contenido" / "contenido.json"
 logger = logging.getLogger(__name__)
 
 
@@ -30,8 +22,15 @@ class QuotesTab(wx.Panel):
     def __init__(self, parent: wx.Window, app: MainFrame) -> None:
         super().__init__(parent)
         self.app = app
-        self.store = ContentStore(CONTENT_PATH, seed_path=SEED_PATH)
-        self.manager = BibleManager(BIBLES_DIR, BIBLE_PATH, BIBLE_SETTINGS_PATH)
+        self.store = ContentStore(
+            app.paths.content_path,
+            seed_path=app.paths.content_seed_path,
+        )
+        self.manager = BibleManager(
+            app.paths.bibles_dir,
+            app.paths.bible_json_path,
+            app.paths.bible_settings_path,
+        )
         self.version: BibleVersion | None = None
         self.books: list[BibleBook] = []
         self._verse_numbers: list[int] = []

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from tests.fakes import FakeMediaPlayer
@@ -25,10 +27,13 @@ class ProjectionGuiTest(unittest.TestCase):
         cls.frame_class = ProjectionFrame
 
     def setUp(self) -> None:
-        self.frame = self.frame_class()
+        self.temp = tempfile.TemporaryDirectory()
+        overlay = Path(self.temp.name) / "texto.ass"
+        self.frame = self.frame_class(overlay_base=overlay)
 
     def tearDown(self) -> None:
         self.frame.destroy()
+        self.temp.cleanup()
 
     def test_without_embedding_does_not_show_black_projection(self) -> None:
         with patch(

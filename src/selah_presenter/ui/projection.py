@@ -18,10 +18,11 @@ import contextlib
 import logging
 from collections.abc import Callable
 from enum import StrEnum
+from pathlib import Path
 
 import wx
 
-from ..config import OVERLAY_PATH
+from ..paths import AppPaths
 from ..player import MPVVideo, can_embed
 from .slide_panel import SlidePanel
 from .text_overlay import unique_overlay_path, write_ass
@@ -45,12 +46,16 @@ class ProjectionFrame(wx.Frame):
     def __init__(
         self,
         on_video_stopped: Callable[[], None] | None = None,
+        *,
+        overlay_base: Path | None = None,
     ) -> None:
         self._on_video_stopped = on_video_stopped
         self._display_index = 1 if wx.Display.GetCount() > 1 else 0
         self._second_display = self._display_index > 0
         self._mode = StageMode.HIDDEN
-        self._overlay_path = unique_overlay_path(OVERLAY_PATH)
+        self._overlay_path = unique_overlay_path(
+            overlay_base or AppPaths.discover().cache_overlay_path
+        )
 
         if self._second_display:
             geometry = wx.Display(self._display_index).GetGeometry()
