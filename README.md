@@ -142,6 +142,12 @@ mantiene como versión integrada.
 Los errores y eventos de diagnóstico se registran en
 `data/logs/selah-presenter.log`, con rotación automática.
 
+El historial, las citas y la configuración bíblica se guardan mediante archivos
+temporales y reemplazo atómico. Se conserva una copia `.bak` de la última
+versión válida; si un archivo principal está corrupto, se renombra con el
+sufijo `.corrupt-<timestamp>` y la aplicación intenta recuperar la copia antes
+de continuar con datos iniciales.
+
 ## Extraer tiempos de las diapositivas
 
 `scripts/extract_data.py` recorre los videos de `data/Video/`, detecta cuándo
@@ -283,20 +289,24 @@ En **Citas** hay un selector de versión y el botón **Gestionar biblias…**:
 - **Eliminar** borra módulos descargados (no la versión JSON integrada).
 - **Usar seleccionada** fija la versión por defecto.
 
-Las Biblias se descargan del registro público que usa la app MyBible:
+Las Biblias se descargan únicamente por HTTPS desde el registro público que usa
+la app MyBible:
 
 - Registro: `https://mybible.zone/repository/registry/registry.zip`
-- Espejos del registro: `http://myb.1gb.ru/registry.zip`,
-  `https://mybible.infoo.pro/registry.zip`, `http://mph4.ru/registry.zip`
+- Espejo del registro: `https://mybible.infoo.pro/registry.zip`
 - Hosts de módulos: `https://mybible.zone/repository/modules/%s.zip`,
-  `https://mybible.infoo.pro/m/%s.zip`, `http://myb.1gb.ru/m/%s.zip`,
-  `http://mph4.ru/m/%s.zip`
+  `https://mybible.infoo.pro/m/%s.zip`
 - Página de módulos: `https://mybible.zone/modules/`
 
 Cada módulo es un SQLite con las tablas `info`, `books` y `verses`. El gestor
 lee esas tablas directamente y limpia el marcado de MyBible (`<pb/>`, `<f>`,
 números Strong, etc.). Los módulos conservan sus licencias y derechos de autor;
 revisa cada uno antes de redistribuirlo.
+
+Las descargas tienen límites de tamaño, se validan en un archivo temporal antes
+de publicarse y nunca borran una versión válida si el candidato falla. Si ya
+existe un módulo con el mismo nombre, la interfaz pide confirmación antes de
+reemplazarlo.
 
 ## Fondos animados
 

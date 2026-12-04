@@ -24,8 +24,8 @@ Presenter*).
 | --- | --- | --- |
 | 0. Identidad y primera publicación | Completada | — |
 | 1. Red de seguridad y CI | Completada | Fase 0 |
-| 2. Integridad de datos | Siguiente | Fase 1 |
-| 3. Instancia única e IPC | Pendiente | Fase 1, fase 2 |
+| 2. Integridad de datos | Completada | Fase 1 |
+| 3. Instancia única e IPC | Siguiente | Fase 1, fase 2 |
 | 4. Reproducción y proyección | Pendiente | Fase 1 |
 | 5. Red, tareas y miniaturas | Pendiente | Fase 1 |
 | 6. Rutas y empaquetado | Pendiente | Fase 2 |
@@ -111,33 +111,45 @@ Criterio de salida:
 
 ## Fase 2 — Integridad de datos
 
-**Estado:** siguiente.
+**Estado:** completada.
 
 **Objetivo:** impedir pérdida de historial, citas o Biblias.
 
 Tareas:
 
-- [ ] Helper único de escritura atómica con temporal, `fsync` y reemplazo.
-- [ ] Aplicarlo a historial, citas y configuración bíblica.
-- [ ] Persistir una copia candidata antes de modificar el estado en memoria.
-- [ ] Conservar archivos corruptos y recuperar la aplicación sin borrar datos.
-- [ ] Validar esquema y entradas por tipo en playlists y contenido.
-- [ ] Descargar e importar Biblias mediante staging y validación previa.
-- [ ] No reemplazar ni borrar una Biblia válida por un candidato inválido.
-- [ ] Añadir límites de descarga/descompresión y preferir HTTPS.
-- [ ] Añadir `BibleManager.close()` y un refresco por operación.
+- [x] Helper único de escritura atómica con temporal, `fsync` y reemplazo.
+- [x] Aplicarlo a historial, citas y configuración bíblica.
+- [x] Persistir una copia candidata antes de modificar el estado en memoria.
+- [x] Conservar archivos corruptos y recuperar la aplicación sin borrar datos.
+- [x] Validar esquema y entradas por tipo en playlists y contenido.
+- [x] Descargar e importar Biblias mediante staging y validación previa.
+- [x] No reemplazar ni borrar una Biblia válida por un candidato inválido.
+- [x] Añadir límites de descarga/descompresión y usar solo HTTPS.
+- [x] Añadir `BibleManager.close()` y un refresco por operación.
+
+Evidencia:
+
+- `storage.py` centraliza temporales, `fsync`, reemplazo, copias `.bak` y
+  cuarentena `.corrupt-<timestamp>`.
+- Historial y citas restauran automáticamente la última copia válida.
+- Importaciones y descargas MyBible se validan en staging y piden confirmación
+  antes de reemplazar un módulo existente.
+- 108 pruebas unitarias y 10 de integración locales.
+- Cobertura: **25 %**.
+- CI validada: `47430924699`.
+- Commits: `56ea03d` y `404a78c`.
 
 Criterio de salida:
 
-- [ ] Un fallo de disco no impide reproducir ni proyectar.
-- [ ] Un archivo inválido nunca destruye la versión válida anterior.
-- [ ] Existen pruebas de escritura fallida, corrupción y colisiones.
+- [x] Un fallo de disco no impide reproducir ni proyectar.
+- [x] Un archivo inválido nunca destruye la versión válida anterior.
+- [x] Existen pruebas de escritura fallida, corrupción y colisiones.
 
 ---
 
 ## Fase 3 — Instancia única e IPC
 
-**Estado:** pendiente.
+**Estado:** siguiente.
 
 **Objetivo:** garantizar que solo un proceso controle y escriba los datos.
 
