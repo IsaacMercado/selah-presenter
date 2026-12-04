@@ -32,8 +32,10 @@ En ese caso la vista integrada no está disponible y el video se abre en una
 ventana de mpv (ESC o Q la cierran).
 
 En YouTube el arranque puede tardar unos segundos; el panel derecho muestra
-“Cargando video… N s”. El selector **Calidad** permite pedir 1080p, 720p, 480p,
-360p, 240p o Auto antes de reproducir.
+“Cargando… N s”. El selector **Calidad** permite pedir 1080p, 720p, 480p, 360p,
+240p o Auto antes de reproducir. Los errores de audio y video terminan en un
+estado visible; la pausa se sincroniza con mpv y el timeout de inicio solo se
+aplica mientras el contenido sigue cargando.
 
 ## Segunda pantalla
 
@@ -55,7 +57,10 @@ texto se detiene el himno que estuviera sonando (un solo elemento activo).
 La ventana se coloca sin bordes en la segunda pantalla; con una sola pantalla
 se abre como ventana normal. `ESC` detiene el video, deja la pantalla en negro
 y oculta la ventana. Si mpv no puede incrustarse (Wayland nativo), el video se
-abre en una ventana propia como respaldo.
+abre en una ventana propia a pantalla completa y en la pantalla secundaria si
+existe. Para `text_video`, el subtítulo ASS es obligatorio: si libass no puede
+cargarlo, se detiene el fondo y se vuelve al panel de texto para no proyectar
+una imagen sin contenido.
 
 ## Instancia única
 
@@ -269,6 +274,15 @@ disponibles; si faltan, se marcan como omitidas:
 
 ```bash
 ./scripts/uv run python -m unittest discover -s tests/integration -t .
+```
+
+Las pruebas gráficas de proyección se activan explícitamente con una pantalla.
+En Linux se pueden ejecutar bajo Xvfb:
+
+```bash
+SELAH_PRESENTER_GUI_TESTS=1 xvfb-run -a \
+    ./scripts/uv run python -m unittest \
+    tests.integration.test_projection_gui
 ```
 
 Para medir cobertura:

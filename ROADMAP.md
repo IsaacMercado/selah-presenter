@@ -26,8 +26,8 @@ Presenter*).
 | 1. Red de seguridad y CI | Completada | Fase 0 |
 | 2. Integridad de datos | Completada | Fase 1 |
 | 3. Instancia única e IPC | Completada | Fase 1, fase 2 |
-| 4. Reproducción y proyección | Siguiente | Fase 1 |
-| 5. Red, tareas y miniaturas | Pendiente | Fase 1 |
+| 4. Reproducción y proyección | Completada | Fase 1 |
+| 5. Red, tareas y miniaturas | Siguiente | Fase 1 |
 | 6. Rutas y empaquetado | Pendiente | Fase 2 |
 | 7. Generador de fondos | Pendiente | Fase 1 |
 | 8. Arquitectura y testabilidad | Pendiente | Fase 4 |
@@ -189,34 +189,52 @@ Criterio de salida:
 
 ## Fase 4 — Reproducción y proyección
 
-**Estado:** siguiente.
+**Estado:** completada.
 
 **Objetivo:** eliminar estados inconsistentes durante la operación en vivo.
 
 Tareas:
 
-- [ ] Corregir la reentrada del timer durante el inicio de video.
-- [ ] Eliminar `wx.YieldIfNeeded` de las transiciones críticas.
-- [ ] Separar tipo de medio y estado de reproducción.
-- [ ] Procesar `end-file` de audio y distinguir EOF, error y parada.
-- [ ] Sincronizar la pausa real de mpv y aplicar timeout solo durante carga.
-- [ ] Tratar `sub-add` como obligatorio para texto sobre video.
-- [ ] Hacer fallback a `TextPanel` si falla el subtítulo.
-- [ ] Corregir el fallback Wayland: fullscreen, pantalla y ventana negra.
-- [ ] Usar un archivo ASS único por proceso.
-- [ ] Separar himno seleccionado de himno en reproducción al filtrar.
+- [x] Corregir la reentrada del timer durante el inicio de video.
+- [x] Eliminar `wx.YieldIfNeeded` de las transiciones críticas.
+- [x] Separar tipo de medio y estado de reproducción.
+- [x] Procesar `end-file` de audio y distinguir EOF, error y parada.
+- [x] Sincronizar la pausa real de mpv y aplicar timeout solo durante carga.
+- [x] Tratar `sub-add` como obligatorio para texto sobre video.
+- [x] Hacer fallback a `TextPanel` si falla el subtítulo.
+- [x] Corregir el fallback Wayland: fullscreen, pantalla y ventana negra.
+- [x] Usar un archivo ASS único por proceso.
+- [x] Separar himno seleccionado de himno en reproducción al filtrar.
+
+Evidencia:
+
+- `MediaKind` y `PlaybackStatus` separan tipo de contenido y estado operativo.
+- El controlador acepta audio, timer, reloj, scheduler y fábrica de video
+  inyectables, por lo que se prueba sin wx ni libmpv.
+- Las transiciones detienen el timer y bloquean eventos reentrantes.
+- Audio y video procesan `end-file`; los errores no avanzan al siguiente himno.
+- El timeout solo se evalúa durante `LOADING`.
+- Una pausa nativa de mpv se refleja en el siguiente tick.
+- El fallback de proyección abre la ventana externa a pantalla completa en la
+  pantalla secundaria.
+- Los tests GUI bajo Xvfb verifican que no queda una proyección negra y que un
+  fallo ASS vuelve a `TextPanel`.
+- 135 pruebas unitarias y 13 de integración locales.
+- Cobertura: **36 %**.
+- CI validada: `47434918477`.
+- Commit: `22e26d4`.
 
 Criterio de salida:
 
-- [ ] Es imposible reproducir con el controlador en `idle`.
-- [ ] Todo error de audio o video termina en un estado visible.
-- [ ] No puede proyectarse un fondo silenciosamente sin texto.
+- [x] Es imposible reproducir con el controlador en `idle`.
+- [x] Todo error de audio o video termina en un estado visible.
+- [x] No puede proyectarse un fondo silenciosamente sin texto.
 
 ---
 
 ## Fase 5 — Red, tareas y miniaturas
 
-**Estado:** pendiente.
+**Estado:** siguiente.
 
 **Objetivo:** controlar el ciclo de vida de operaciones asíncronas.
 
