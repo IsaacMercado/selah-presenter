@@ -133,7 +133,10 @@ class ExtractionConfig:
 
 def natural_key(value: str) -> list[object]:
     """Ordena ``01.jpg``, ``02.jpg``, ..., ``10.jpg`` como un humano."""
-    return [int(part) if part.isdigit() else part.casefold() for part in re.split(r"(\d+)", value)]
+    return [
+        int(part) if part.isdigit() else part.casefold()
+        for part in re.split(r"(\d+)", value)
+    ]
 
 
 def parse_number_list(value: str | None) -> set[int] | None:
@@ -371,9 +374,7 @@ def detect_segments(
         if current_slide is None:
             start_frame = 0
         else:
-            start_frame = refine_transition(
-                diff_array, run_start, fps, threshold
-            )
+            start_frame = refine_transition(diff_array, run_start, fps, threshold)
             if segments:
                 previous_start = round(segments[-1].start_video_ms * fps / 1000)
                 start_frame = max(start_frame, previous_start + 1)
@@ -435,7 +436,9 @@ def probe_duration(path: Path) -> float | None:
         return None
 
 
-def _ffmpeg_pcm(path: Path, seconds: float, sample_rate: int = 8000) -> np.ndarray | None:
+def _ffmpeg_pcm(
+    path: Path, seconds: float, sample_rate: int = 8000
+) -> np.ndarray | None:
     command = [
         "ffmpeg",
         "-v",
@@ -454,9 +457,7 @@ def _ffmpeg_pcm(path: Path, seconds: float, sample_rate: int = 8000) -> np.ndarr
         "-",
     ]
     try:
-        result = subprocess.run(
-            command, capture_output=True, check=False, timeout=90
-        )
+        result = subprocess.run(command, capture_output=True, check=False, timeout=90)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if result.returncode != 0 or not result.stdout:
@@ -602,7 +603,9 @@ def extract_hymn(meta: HymnMeta, config: ExtractionConfig) -> dict:
         "video": str(video_path),
         "video_mtime_ns": video_path.stat().st_mtime_ns,
         "audio": str(audio_path) if audio_path.exists() else None,
-        "audio_mtime_ns": audio_path.stat().st_mtime_ns if audio_path.exists() else None,
+        "audio_mtime_ns": audio_path.stat().st_mtime_ns
+        if audio_path.exists()
+        else None,
         "folder": folder.name,
         "fps": fps,
         "duration_ms": round(frame_count / fps * 1000),
@@ -803,7 +806,11 @@ def build_xml(
 
 def config_from_args(args: argparse.Namespace) -> ExtractionConfig:
     data_dir = Path(args.data_dir).expanduser().resolve()
-    cache_dir = Path(args.cache_dir).expanduser().resolve() if args.cache_dir else data_dir / "timings"
+    cache_dir = (
+        Path(args.cache_dir).expanduser().resolve()
+        if args.cache_dir
+        else data_dir / "timings"
+    )
     return ExtractionConfig(
         data_dir=data_dir,
         source_xml=Path(args.source_xml).expanduser().resolve(),
@@ -821,7 +828,9 @@ def config_from_args(args: argparse.Namespace) -> ExtractionConfig:
     )
 
 
-def selected_hymns(args: argparse.Namespace, config: ExtractionConfig) -> list[HymnMeta]:
+def selected_hymns(
+    args: argparse.Namespace, config: ExtractionConfig
+) -> list[HymnMeta]:
     hymns = load_metadata(config.source_xml)
     only = parse_number_list(args.only)
     if only is not None:
@@ -833,7 +842,10 @@ def selected_hymns(args: argparse.Namespace, config: ExtractionConfig) -> list[H
 
 def has_sources(meta: HymnMeta, config: ExtractionConfig) -> bool:
     video = config.video_dir / f"{meta.number:03d}.mp4"
-    return video.exists() and find_letters_folder(config.letters_dir, meta.number) is not None
+    return (
+        video.exists()
+        and find_letters_folder(config.letters_dir, meta.number) is not None
+    )
 
 
 def command_extract(args: argparse.Namespace, config: ExtractionConfig) -> int:
@@ -858,7 +870,8 @@ def command_extract(args: argparse.Namespace, config: ExtractionConfig) -> int:
     pending = [
         hymn
         for hymn in hymns
-        if args.force or not cache_is_valid(cache_path(config.cache_dir, hymn.number), config)
+        if args.force
+        or not cache_is_valid(cache_path(config.cache_dir, hymn.number), config)
     ]
 
     if not pending:
@@ -873,11 +886,16 @@ def command_extract(args: argparse.Namespace, config: ExtractionConfig) -> int:
     errors: list[tuple[HymnMeta, str]] = []
     completed = 0
 
-    def report(index: int, hymn: HymnMeta, data: dict | None, error: str | None) -> None:
+    def report(
+        index: int, hymn: HymnMeta, data: dict | None, error: str | None
+    ) -> None:
         nonlocal completed
         completed += 1
         if error:
-            print(f"[{index}/{len(pending)}] {hymn.number:03d}: error: {error}", file=sys.stderr)
+            print(
+                f"[{index}/{len(pending)}] {hymn.number:03d}: error: {error}",
+                file=sys.stderr,
+            )
             errors.append((hymn, error))
             return
         assert data is not None
@@ -932,7 +950,10 @@ def command_build(args: argparse.Namespace, config: ExtractionConfig) -> int:
 
 def command_inspect(args: argparse.Namespace, config: ExtractionConfig) -> int:
     number = args.number
-    meta = next((hymn for hymn in load_metadata(config.source_xml) if hymn.number == number), None)
+    meta = next(
+        (hymn for hymn in load_metadata(config.source_xml) if hymn.number == number),
+        None,
+    )
     if meta is None:
         print(f"No existe el himno {number}", file=sys.stderr)
         return 2
@@ -1205,9 +1226,7 @@ def match_segment(
         last_offset = max(1, len(segment_words) - len(query_words) + 1)
         for offset in range(last_offset):
             window = segment_words[offset : offset + span]
-            score = difflib.SequenceMatcher(
-                None, query_text, " ".join(window)
-            ).ratio()
+            score = difflib.SequenceMatcher(None, query_text, " ".join(window)).ratio()
             max_score = max(max_score, score)
             if max_score >= 0.95:
                 break
@@ -1350,7 +1369,9 @@ def command_manual(args: argparse.Namespace, config: ExtractionConfig) -> int:
     search_index = 0
     result_segments: list[dict] = []
 
-    print("\n  diapositiva  OCR (primera línea)                    whisper                         tiempo   score")
+    print(
+        "\n  diapositiva  OCR (primera línea)                    whisper                         tiempo   score"
+    )
     for index, segment in enumerate(base["segments"]):
         name = segment["name"]
         lines = ocr.get(name, [])
@@ -1380,7 +1401,9 @@ def command_manual(args: argparse.Namespace, config: ExtractionConfig) -> int:
             best_match: dict | None = None
             for query in queries:
                 match = match_segment(query, segments, search_index, args.min_score)
-                if match and (best_match is None or match["score"] > best_match["score"]):
+                if match and (
+                    best_match is None or match["score"] > best_match["score"]
+                ):
                     best_match = match
             if best_match:
                 start_ms = best_match["start_ms"]
@@ -1523,7 +1546,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    extract = subparsers.add_parser("extract", help="procesa videos y escribe la caché JSON")
+    extract = subparsers.add_parser(
+        "extract", help="procesa videos y escribe la caché JSON"
+    )
     add_common_arguments(extract)
     extract.add_argument(
         "--jobs",
@@ -1559,7 +1584,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     all_command.set_defaults(func=command_all)
 
-    inspect = subparsers.add_parser("inspect", help="muestra los tiempos detectados de un himno")
+    inspect = subparsers.add_parser(
+        "inspect", help="muestra los tiempos detectados de un himno"
+    )
     add_common_arguments(inspect)
     inspect.add_argument("number", type=int, help="número del himno, por ejemplo 1")
     inspect.set_defaults(func=command_inspect)

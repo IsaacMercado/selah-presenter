@@ -23,6 +23,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "attrdict3>=2.0.2",
+    "coverage>=7.6.0",
     "cython==3.3.1",
     "moderngl>=5.13.0",
     "numpy==2.5.4",
@@ -32,3 +33,12 @@ dev = [
     "six>=1.17.0",
     "wheel>=0.48.0",
 ]
+
+[tool.coverage.run]
+branch = true
+source = ["selah_presenter"]
+omit = ["*/__main__.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

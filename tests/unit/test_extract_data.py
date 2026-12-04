@@ -10,7 +10,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "extract_data.py"
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "extract_data.py"
 SPEC = importlib.util.spec_from_file_location("extract_data", SCRIPT)
 assert SPEC is not None and SPEC.loader is not None
 extract_data = importlib.util.module_from_spec(SPEC)
@@ -47,7 +47,9 @@ class HelpersTest(unittest.TestCase):
 
         diffs = np.zeros(100, dtype=np.float32)
         diffs[2:20] = 1.0
-        self.assertEqual(extract_data.initial_fade_end(diffs, fps=30, threshold=0.1), 20)
+        self.assertEqual(
+            extract_data.initial_fade_end(diffs, fps=30, threshold=0.1), 20
+        )
         self.assertEqual(
             extract_data.initial_fade_end(np.zeros(100, dtype=np.float32), 30, 0.1),
             0,

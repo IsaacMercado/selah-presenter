@@ -1,4 +1,4 @@
-"""Pruebas de datos (sin GUI). Ejecutar: python -m unittest discover -s tests"""
+"""Pruebas de integración con el corpus real, si está disponible."""
 
 from __future__ import annotations
 
@@ -15,7 +15,13 @@ from selah_presenter.config import (
 )
 from selah_presenter.library import HymnLibrary
 
+HYMN_DATA_AVAILABLE = all(
+    path.exists() for path in (EXT_XML_PATH, LETTERS_DIR, MEDIA_DIR)
+)
+BIBLE_DATA_AVAILABLE = BIBLE_PATH.exists()
 
+
+@unittest.skipUnless(HYMN_DATA_AVAILABLE, "corpus de himnos no disponible")
 class HymnLibraryTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -38,6 +44,7 @@ class HymnLibraryTest(unittest.TestCase):
         self.assertTrue(hymn.audio.exists())
 
 
+@unittest.skipUnless(BIBLE_DATA_AVAILABLE, "Biblia JSON no disponible")
 class BibleDataTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -45,6 +52,13 @@ class BibleDataTest(unittest.TestCase):
         cls.json = next(
             version for version in cls.manager.versions if version.meta.id == "rv1960"
         )
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        for version in cls.manager.versions:
+            close = getattr(version, "close", None)
+            if close is not None:
+                close()
 
     def test_bible_available(self) -> None:
         self.assertIsNotNone(self.json)

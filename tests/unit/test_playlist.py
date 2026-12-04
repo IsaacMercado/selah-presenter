@@ -16,6 +16,7 @@ from selah_presenter.playlist import (
     hymn_item,
     read_items,
 )
+from tests.fixtures import write_history_fixture
 
 
 def text_item(
@@ -150,6 +151,14 @@ class PlaylistStoreTest(unittest.TestCase):
         store.clear()
         self.assertEqual(len(store), 0)
         self.assertTrue(self.path.exists())
+
+    def test_loads_history_fixture(self) -> None:
+        write_history_fixture(self.path)
+        store = PlaylistStore(self.path)
+        self.assertEqual(
+            [item.title for item in store], ["Aviso", "001 · Cantad alegres"]
+        )
+        self.assertEqual(store[1].kind, ItemKind.HYMN)
 
     def test_persist_and_reload(self) -> None:
         store = PlaylistStore(self.path)
