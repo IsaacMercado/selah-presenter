@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -10,6 +9,7 @@ import wx
 
 from ..player import can_embed
 from ..playlist import ItemKind
+from ..tasks import TaskHandle, TaskResult
 from ..youtube import YouTubeResult, search_youtube, video_id_from_url
 from .media_row import MediaRow, RowAction
 
@@ -29,6 +29,7 @@ class VideosTab(wx.Panel):
         self.results: list[YouTubeResult] = []
         self._rows: list[MediaRow] = []
         self._searching = False
+        self._search_task: TaskHandle | None = None
         self._build_ui()
 
     # ---- Interfaz -----------------------------------
@@ -125,34 +126,39 @@ class VideosTab(wx.Panel):
         if not query:
             self._set_search_status("Escribe un término para buscar")
             return
-        if self._searching:
-            return
 
+        self.app.tasks.cancel(self._search_task)
         self._searching = True
         self.search_btn.Disable()
         self._clear_results()
         self._set_search_status("Buscando…")
-        threading.Thread(target=self._search_worker, args=(query,), daemon=True).start()
+        self._search_task = self.app.tasks.submit(
+            "youtube-search",
+            lambda _token: search_youtube(query, limit=10),
+            self._show_results,
+            name="youtube-search",
+        )
+        if self._search_task is None:
+            self._searching = False
+            self.search_btn.Enable()
+            self._set_search_status("La aplicación se está cerrando")
 
-    def _search_worker(self, query: str) -> None:
-        try:
-            results = search_youtube(query, limit=10)
-            error = None
-        except Exception as exc:  # noqa: BLE001 - red/yt-dlp puede fallar
-            results = []
-            error = str(exc)
-        wx.CallAfter(self._show_results, results, error)
-
-    def _show_results(self, results: list[YouTubeResult], error: str | None) -> None:
+    def _show_results(
+        self,
+        result: TaskResult[list[YouTubeResult]],
+    ) -> None:
         if self.IsBeingDeleted():
             return
         self._searching = False
         self.search_btn.Enable()
 
-        if error:
-            self._set_search_status(f"No se pudo buscar: {error}")
+        if result.error is not None:
+            self._set_search_status(f"No se pudo buscar: {result.error}")
+            return
+        if not result.ok:
             return
 
+        results = result.value or []
         self.results = results
         self._clear_results()
         for result in results:

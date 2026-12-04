@@ -287,6 +287,7 @@ class QuotesTab(wx.Panel):
         dialog = BibleManagerDialog(
             self,
             self.manager,
+            self.app.tasks,
             on_change=self._refresh_after_bible_change,
         )
         try:

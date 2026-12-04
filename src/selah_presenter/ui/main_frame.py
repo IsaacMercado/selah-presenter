@@ -23,6 +23,7 @@ from ..playlist import (
     PlaylistStore,
     hymn_item,
 )
+from ..tasks import TaskManager
 from ..youtube import video_id_from_url
 from .history_panel import HistoryPanel
 from .hymns_tab import HymnsTab
@@ -51,10 +52,11 @@ class MainFrame(wx.Frame):
         super().__init__(None, title="Selah Presenter", size=(1440, 860))
         self.SetMinSize((1120, 700))
         self._instance_inbox = instance_inbox or queue.SimpleQueue()
+        self.tasks = TaskManager(wx.CallAfter)
 
         self.library = HymnLibrary(EXT_XML_PATH, LETTERS_DIR, MEDIA_DIR)
         self.history = PlaylistStore(HISTORY_PATH)
-        self.thumbnails = ThumbnailCache(THUMBNAILS_DIR)
+        self.thumbnails = ThumbnailCache(THUMBNAILS_DIR, tasks=self.tasks)
         self.controller = PlaybackController(self)
         self.projection: ProjectionFrame | None = None
 
@@ -344,6 +346,7 @@ class MainFrame(wx.Frame):
 
     def _on_close(self, _event: wx.CloseEvent) -> None:
         self._instance_timer.Stop()
+        self.tasks.close()
         self.controller.close()
         self.quotes_tab.close()
         if self.projection is not None:

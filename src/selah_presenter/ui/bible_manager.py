@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import threading
 from collections.abc import Callable
 from pathlib import Path
 
@@ -22,6 +21,7 @@ from ..mybible_registry import (
     download_catalog_bible,
     fetch_registry,
 )
+from ..tasks import CancellationToken, TaskHandle, TaskManager, TaskResult
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +31,7 @@ class BibleManagerDialog(wx.Dialog):
         self,
         parent: wx.Window,
         manager: BibleManager,
+        tasks: TaskManager,
         on_change: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(
@@ -40,6 +41,7 @@ class BibleManagerDialog(wx.Dialog):
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
         )
         self.manager = manager
+        self.tasks = tasks
         self.on_change = on_change
         self.versions: list[BibleVersion] = []
         self._build_ui()
@@ -154,7 +156,12 @@ class BibleManagerDialog(wx.Dialog):
         self._notify()
 
     def _download(self, _event: wx.CommandEvent) -> None:
-        dialog = BibleCatalogDialog(self, self.manager, on_installed=self._installed)
+        dialog = BibleCatalogDialog(
+            self,
+            self.manager,
+            self.tasks,
+            on_installed=self._installed,
+        )
         try:
             dialog.ShowModal()
         finally:
@@ -275,6 +282,7 @@ class BibleCatalogDialog(wx.Dialog):
         self,
         parent: wx.Window,
         manager: BibleManager,
+        tasks: TaskManager,
         on_installed: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(
@@ -284,15 +292,18 @@ class BibleCatalogDialog(wx.Dialog):
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
         )
         self.manager = manager
+        self.tasks = tasks
         self.on_installed = on_installed
         self.registry: Registry | None = None
         self.bibles: list[CatalogBible] = []
         self.visible: list[CatalogBible] = []
         self._busy = False
+        self._catalog_task: TaskHandle | None = None
+        self._download_task: TaskHandle | None = None
         self._timer = wx.Timer(self)
         self._build_ui()
         self.Bind(wx.EVT_TIMER, self._on_timer, self._timer)
-        self.Bind(wx.EVT_CLOSE, lambda _event: self.EndModal(wx.ID_OK))
+        self.Bind(wx.EVT_CLOSE, self._on_close)
         self.CentreOnParent()
         self._load_catalog()
 
@@ -329,10 +340,10 @@ class BibleCatalogDialog(wx.Dialog):
         buttons = wx.BoxSizer(wx.HORIZONTAL)
         self.download_btn = wx.Button(self, label="Descargar seleccionada")
         self.download_btn.Bind(wx.EVT_BUTTON, lambda _event: self._download())
-        close_btn = wx.Button(self, label="Cerrar")
-        close_btn.Bind(wx.EVT_BUTTON, lambda _event: self.EndModal(wx.ID_OK))
+        self.close_btn = wx.Button(self, label="Cerrar")
+        self.close_btn.Bind(wx.EVT_BUTTON, lambda _event: self._request_close())
         buttons.Add(self.download_btn, 0, wx.RIGHT, 6)
-        buttons.Add(close_btn, 0)
+        buttons.Add(self.close_btn, 0)
         root.Add(buttons, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
 
         self.SetSizer(root)
@@ -343,6 +354,7 @@ class BibleCatalogDialog(wx.Dialog):
         self.refresh_btn.Enable(not busy)
         self.list.Enable(not busy)
         self.download_btn.Enable(not busy and bool(self.visible))
+        self.close_btn.Enable(not busy)
         if busy:
             self.gauge.Show()
             self.gauge.Pulse()
@@ -362,17 +374,20 @@ class BibleCatalogDialog(wx.Dialog):
         self.visible = []
         self.list.DeleteAllItems()
         self._set_busy(True, "Descargando catálogo MyBible…")
-        threading.Thread(target=self._catalog_worker, daemon=True).start()
+        self._catalog_task = self.tasks.submit(
+            "bible-catalog",
+            self._catalog_worker,
+            self._catalog_ready,
+            name="bible-catalog",
+        )
+        if self._catalog_task is None:
+            self._set_busy(False, "La aplicación se está cerrando")
 
-    def _catalog_worker(self) -> None:
-        try:
-            registry = fetch_registry()
-            error = None
-        except Exception as exc:  # noqa: BLE001 - red/registro
-            logger.error("No se pudo descargar el catálogo", exc_info=True)
-            registry = None
-            error = str(exc)
-        wx.CallAfter(self._catalog_ready, registry, error)
+    def _catalog_worker(self, token: CancellationToken) -> Registry:
+        token.raise_if_cancelled()
+        registry = fetch_registry()
+        token.raise_if_cancelled()
+        return registry
 
     def _alive(self) -> bool:
         try:
@@ -380,18 +395,20 @@ class BibleCatalogDialog(wx.Dialog):
         except RuntimeError:
             return False
 
-    def _catalog_ready(self, registry: Registry | None, error: str | None) -> None:
+    def _catalog_ready(self, result: TaskResult[Registry]) -> None:
         if not self._alive():
             return
         self._set_busy(False)
-        if error is not None:
+        if result.error is not None:
             self.status.SetLabel(
                 "No se pudo descargar el catálogo. Revisa la conexión."
             )
             return
+        if not result.ok:
+            return
 
-        self.registry = registry
-        self.bibles = list(registry.bibles) if registry else []
+        self.registry = result.value
+        self.bibles = list(result.value.bibles) if result.value else []
         self._populate()
         self.status.SetLabel(f"{len(self.bibles)} biblias en español disponibles")
 
@@ -472,37 +489,43 @@ class BibleCatalogDialog(wx.Dialog):
             self.manager.close()
 
         self._set_busy(True, f"Descargando {bible.abbreviation}…")
-        threading.Thread(
-            target=self._download_worker,
-            args=(bible, overwrite),
-            daemon=True,
-        ).start()
+        self._download_task = self.tasks.submit(
+            "bible-download",
+            lambda token: self._download_worker(bible, overwrite, token),
+            lambda result: self._download_done(bible, result),
+            name="bible-download",
+        )
+        if self._download_task is None:
+            self._set_busy(False, "La aplicación se está cerrando")
 
-    def _download_worker(self, bible: CatalogBible, overwrite: bool) -> None:
-        try:
-            path = download_catalog_bible(
-                bible,
-                self.manager.bibles_dir,
-                overwrite=overwrite,
-            )
-            error = None
-        except Exception as exc:  # noqa: BLE001 - red/paquete
-            logger.error("No se pudo descargar el módulo", exc_info=True)
-            path = None
-            error = str(exc)
-        wx.CallAfter(self._download_done, bible, path, error)
+    def _download_worker(
+        self,
+        bible: CatalogBible,
+        overwrite: bool,
+        token: CancellationToken,
+    ) -> Path:
+        token.raise_if_cancelled()
+        path = download_catalog_bible(
+            bible,
+            self.manager.bibles_dir,
+            overwrite=overwrite,
+        )
+        token.raise_if_cancelled()
+        return path
 
-    def _download_done(self, bible, path, error) -> None:
+    def _download_done(self, bible: CatalogBible, result: TaskResult[Path]) -> None:
         # El manager pudo cerrarse antes de reemplazar un módulo; siempre se
         # reabre aunque el diálogo ya no exista.
         self.manager.refresh()
         if not self._alive():
             return
         self._set_busy(False)
-        if error is not None:
-            self.status.SetLabel(f"No se pudo descargar: {error.splitlines()[0]}")
+        if result.error is not None:
+            self.status.SetLabel(
+                f"No se pudo descargar: {str(result.error).splitlines()[0]}"
+            )
             wx.MessageBox(
-                f"No se pudo descargar «{bible.description}»:\n{error}",
+                f"No se pudo descargar «{bible.description}»:\n{result.error}",
                 "Catálogo MyBible",
                 wx.OK | wx.ICON_ERROR,
                 self,
@@ -510,7 +533,10 @@ class BibleCatalogDialog(wx.Dialog):
             if self.on_installed is not None:
                 self.on_installed()
             return
+        if result.value is None:
+            return
 
+        path = result.value
         try:
             self.manager.select(path.stem)
         except BibleError as exc:
@@ -520,6 +546,28 @@ class BibleCatalogDialog(wx.Dialog):
             self.status.SetLabel(f"Instalada: {bible.description}")
         if self.on_installed is not None:
             self.on_installed()
+
+    def _on_close(self, _event: wx.CloseEvent) -> None:
+        if self._busy:
+            wx.MessageBox(
+                "Hay una operación en curso. Espera a que termine antes de cerrar.",
+                "Catálogo MyBible",
+                wx.OK | wx.ICON_INFORMATION,
+                self,
+            )
+            return
+        self.EndModal(wx.ID_OK)
+
+    def _request_close(self) -> None:
+        if self._busy:
+            wx.MessageBox(
+                "Hay una operación en curso. Espera a que termine antes de cerrar.",
+                "Catálogo MyBible",
+                wx.OK | wx.ICON_INFORMATION,
+                self,
+            )
+            return
+        self.EndModal(wx.ID_OK)
 
     def _on_timer(self, _event: wx.TimerEvent) -> None:
         self.gauge.Pulse()

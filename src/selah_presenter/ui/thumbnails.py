@@ -2,19 +2,38 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
-import threading
+import logging
+import time
 import urllib.request
+from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
-import wx
+from ..storage import StorageError, atomic_write_bytes
+from ..tasks import CancellationToken, TaskManager, TaskResult
+
+if TYPE_CHECKING:
+    import wx
 
 THUMBNAIL_SIZE = (96, 54)
 USER_AGENT = "Mozilla/5.0 (compatible; SelahPresenter/0.1)"
+MAX_DOWNLOAD_BYTES = 4 * 1024 * 1024
+MAX_MEMORY_ITEMS = 256
+MAX_DISK_FILES = 512
+DISK_TTL_SECONDS = 7 * 24 * 60 * 60
+
+logger = logging.getLogger(__name__)
+
+BitmapLoader = Callable[[Path, tuple[int, int]], Any | None]
+Downloader = Callable[[str, CancellationToken], bytes]
 
 
 def _cover(image: wx.Image, size: tuple[int, int]) -> wx.Bitmap | None:
+    import wx
+
     width, height = size
     source_width, source_height = image.GetSize()
     if source_width <= 0 or source_height <= 0:
@@ -28,99 +47,186 @@ def _cover(image: wx.Image, size: tuple[int, int]) -> wx.Bitmap | None:
     return wx.Bitmap(image.GetSubImage(wx.Rect(x, y, width, height)))
 
 
+def _wx_loader(path: Path, size: tuple[int, int]) -> wx.Bitmap | None:
+    import wx
+
+    with wx.LogNull():
+        image = wx.Image(str(path), wx.BITMAP_TYPE_ANY)
+    if not image.IsOk():
+        return None
+    return _cover(image, size)
+
+
+def _download_remote(source: str, token: CancellationToken) -> bytes:
+    request = urllib.request.Request(source, headers={"User-Agent": USER_AGENT})
+    chunks: list[bytes] = []
+    total = 0
+    with urllib.request.urlopen(request, timeout=10) as response:
+        declared = response.headers.get("Content-Length")
+        if declared is not None and int(declared) > MAX_DOWNLOAD_BYTES:
+            raise ValueError("la miniatura excede el tamaño permitido")
+        while chunk := response.read(64 * 1024):
+            token.raise_if_cancelled()
+            total += len(chunk)
+            if total > MAX_DOWNLOAD_BYTES:
+                raise ValueError("la miniatura excede el tamaño permitido")
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
 class ThumbnailCache:
-    """Devuelve miniaturas ya listas y descarga las remotas en segundo plano.
+    """Devuelve miniaturas listas y descarga las remotas en segundo plano.
 
     ``request`` retorna el bitmap si ya está disponible o ``None`` y llama a
-    ``callback(bitmap)`` cuando termina la descarga. Los bitmaps se crean
-    siempre en el hilo principal (wx no es thread-safe).
+    ``callback(bitmap)`` cuando termina la descarga. Todas las solicitudes
+    concurrentes de una misma URL reciben notificación. Los fallos no se
+    memorizan como definitivos.
     """
 
     def __init__(
         self,
         directory: Path,
+        *,
+        tasks: TaskManager,
         size: tuple[int, int] = THUMBNAIL_SIZE,
+        loader: BitmapLoader | None = None,
+        downloader: Downloader | None = None,
+        clock: Callable[[], float] = time.time,
+        max_memory_items: int = MAX_MEMORY_ITEMS,
+        max_disk_files: int = MAX_DISK_FILES,
+        disk_ttl_seconds: float = DISK_TTL_SECONDS,
     ) -> None:
-        self.directory = directory
+        self.directory = Path(directory)
         self.size = size
-        self._memory: dict[str, wx.Bitmap | None] = {}
-        self._pending: set[str] = set()
+        self.tasks = tasks
+        self._loader = loader or _wx_loader
+        self._downloader = downloader or _download_remote
+        self._clock = clock
+        self._max_memory_items = max(1, max_memory_items)
+        self._max_disk_files = max(1, max_disk_files)
+        self._disk_ttl_seconds = disk_ttl_seconds
+        self._memory: OrderedDict[str, Any] = OrderedDict()
+        self._pending: dict[str, list[Callable[[Any | None], None]]] = {}
 
     def request(
         self,
         source: str,
-        callback: Callable[[wx.Bitmap | None], None],
-    ) -> wx.Bitmap | None:
+        callback: Callable[[Any | None], None],
+    ) -> Any | None:
         if not source:
             return None
         if source in self._memory:
+            self._memory.move_to_end(source)
             return self._memory[source]
 
         if source.startswith(("http://", "https://")):
             cached = self.cached_path(source)
-            if cached.exists():
+            if cached.exists() and self._is_fresh(cached):
                 bitmap = self._load(cached)
-                self._memory[source] = bitmap
-                return bitmap
+                if bitmap is not None:
+                    self._remember(source, bitmap)
+                    return bitmap
+                with contextlib.suppress(OSError):
+                    cached.unlink()
             self._start_download(source, callback)
             return None
 
         bitmap = self._load(Path(source))
-        self._memory[source] = bitmap
+        if bitmap is not None:
+            self._remember(source, bitmap)
         return bitmap
 
     def cached_path(self, source: str) -> Path:
         digest = hashlib.sha1(source.encode("utf-8")).hexdigest()
         return self.directory / f"{digest}.jpg"
 
-    def _load(self, path: Path) -> wx.Bitmap | None:
+    def _is_fresh(self, path: Path) -> bool:
+        try:
+            age = self._clock() - path.stat().st_mtime
+        except OSError:
+            return False
+        return age <= self._disk_ttl_seconds
+
+    def _load(self, path: Path) -> Any | None:
         if not path.exists():
             return None
-        with wx.LogNull():
-            image = wx.Image(str(path), wx.BITMAP_TYPE_ANY)
-        if not image.IsOk():
+        try:
+            bitmap = self._loader(path, self.size)
+        except Exception:  # noqa: BLE001 - imagen inválida o backend gráfico
+            logger.warning("No se pudo cargar la miniatura %s", path, exc_info=True)
             return None
-        return _cover(image, self.size)
+        if bitmap is None:
+            return None
+        return bitmap
+
+    def _remember(self, source: str, bitmap: Any) -> None:
+        self._memory[source] = bitmap
+        self._memory.move_to_end(source)
+        while len(self._memory) > self._max_memory_items:
+            self._memory.popitem(last=False)
 
     def _start_download(
         self,
         source: str,
-        callback: Callable[[wx.Bitmap | None], None],
+        callback: Callable[[Any | None], None],
     ) -> None:
-        if source in self._pending:
+        callbacks = self._pending.get(source)
+        if callbacks is not None:
+            callbacks.append(callback)
             return
-        self._pending.add(source)
-        thread = threading.Thread(
-            target=self._download,
-            args=(source, callback),
-            daemon=True,
-        )
-        thread.start()
 
-    def _download(
-        self,
-        source: str,
-        callback: Callable[[wx.Bitmap | None], None],
-    ) -> None:
+        self._pending[source] = [callback]
+        handle = self.tasks.submit(
+            f"thumbnail:{source}",
+            lambda token: self._fetch(source, token),
+            lambda result: self._delivered(source, result),
+            name="thumbnail",
+        )
+        if handle is None:
+            self._pending.pop(source, None)
+            callback(None)
+
+    def _fetch(self, source: str, token: CancellationToken) -> Path:
+        payload = self._downloader(source, token)
+        token.raise_if_cancelled()
         target = self.cached_path(source)
         try:
-            self.directory.mkdir(parents=True, exist_ok=True)
-            request = urllib.request.Request(source, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(request, timeout=10) as response:
-                data = response.read(4 * 1024 * 1024)
-            temporary = target.with_suffix(".tmp")
-            temporary.write_bytes(data)
-            temporary.replace(target)
-        except Exception:  # noqa: BLE001, S110 - red, HTTP, disco: se usa el placeholder
-            pass
-        wx.CallAfter(self._delivered, source, callback)
+            atomic_write_bytes(target, payload, backup=False)
+        except StorageError as exc:
+            raise OSError(f"no se pudo guardar la miniatura: {exc}") from exc
+        self._prune_disk()
+        return target
 
     def _delivered(
         self,
         source: str,
-        callback: Callable[[wx.Bitmap | None], None],
+        result: TaskResult[Path],
     ) -> None:
-        self._pending.discard(source)
-        bitmap = self._load(self.cached_path(source))
-        self._memory[source] = bitmap
-        callback(bitmap)
+        callbacks = self._pending.pop(source, [])
+        bitmap: Any | None = None
+        if result.ok and result.value is not None:
+            bitmap = self._load(result.value)
+            if bitmap is not None:
+                self._remember(source, bitmap)
+        elif result.error is not None:
+            logger.warning(
+                "No se pudo descargar la miniatura %s: %s", source, result.error
+            )
+
+        for callback in callbacks:
+            try:
+                callback(bitmap)
+            except RuntimeError:
+                # La fila pudo destruirse mientras la imagen estaba en vuelo.
+                continue
+
+    def _prune_disk(self) -> None:
+        with contextlib.suppress(OSError):
+            files = sorted(
+                self.directory.glob("*.jpg"),
+                key=lambda path: path.stat().st_mtime,
+                reverse=True,
+            )
+            for path in files[self._max_disk_files :]:
+                with contextlib.suppress(OSError):
+                    path.unlink()

@@ -2,9 +2,29 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import yt_dlp
+
+_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
+_YOUTUBE_DOMAINS = frozenset({"youtube.com", "youtube-nocookie.com"})
+
+
+def _is_youtube_host(hostname: str | None) -> bool:
+    if not hostname:
+        return False
+    host = hostname.casefold().rstrip(".")
+    if host == "youtu.be":
+        return True
+    return any(
+        host == domain or host.endswith(f".{domain}") for domain in _YOUTUBE_DOMAINS
+    )
+
+
+def _valid_video_id(value: str) -> str:
+    value = value.strip()
+    return value if _VIDEO_ID_RE.fullmatch(value) else ""
 
 
 @dataclass(frozen=True)
@@ -37,14 +57,22 @@ def video_id_from_url(url: str) -> str:
     from urllib.parse import parse_qs, urlparse
 
     parsed = urlparse(url)
-    if parsed.hostname and "youtu.be" in parsed.hostname:
-        return parsed.path.lstrip("/").split("/")[0]
+    if parsed.scheme not in ("http", "https"):
+        return ""
+    if not _is_youtube_host(parsed.hostname):
+        return ""
+
+    host = (parsed.hostname or "").casefold().rstrip(".")
+    if host == "youtu.be":
+        parts = [part for part in parsed.path.split("/") if part]
+        return _valid_video_id(parts[0]) if parts else ""
+
     values = parse_qs(parsed.query).get("v")
     if values:
-        return values[0]
+        return _valid_video_id(values[0])
     parts = [part for part in parsed.path.split("/") if part]
     if len(parts) >= 2 and parts[0] in ("shorts", "embed", "live"):
-        return parts[1]
+        return _valid_video_id(parts[1])
     return ""
 
 
@@ -65,14 +93,21 @@ def search_youtube(query: str, limit: int = 10) -> list[YouTubeResult]:
         "no_warnings": True,
         "extract_flat": True,
         "skip_download": True,
+        "noplaylist": True,
+        "socket_timeout": 15,
+        "retries": 1,
+        "fragment_retries": 0,
+        "extractor_retries": 1,
     }
 
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(f"ytsearch{limit}:{query}", download=False)
+    if not isinstance(info, dict):
+        return []
 
     results: list[YouTubeResult] = []
     for entry in info.get("entries") or []:
-        if not entry:
+        if not isinstance(entry, dict):
             continue
         video_id = entry.get("id")
         if not video_id:
