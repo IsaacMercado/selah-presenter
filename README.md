@@ -318,3 +318,6 @@ video, instancia única por socket y el generador de fondos animados
 (`python -m selah_presenter.backgrounds`).
 Pendiente: selector de fondo para textos/versos en la interfaz, paginar
 capítulos largos y más detalles de diseño.
+
+El estado detallado por fases, sus dependencias y criterios de aceptación se
+mantienen en [ROADMAP.md](ROADMAP.md).

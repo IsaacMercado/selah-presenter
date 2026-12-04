@@ -1,0 +1,329 @@
+# Hoja de ruta de Selah Presenter
+
+Estado de la planificación: **4 de diciembre de 2026**.
+
+La aplicación ya está publicada en `IsaacMercado/selah-presenter`, rama `main`.
+El commit base de esta hoja de ruta es `f6671a8` (*Initial commit: Selah
+Presenter*).
+
+## Cómo se controla el avance
+
+- Una fase solo se marca como completada cuando cumple todos sus criterios de
+  salida.
+- Cada fase debe incluir pruebas de regresión para el comportamiento que
+  modifica.
+- Los cambios funcionales no se mezclan con migraciones de datos, nombres o
+  infraestructura.
+- Cada lote debe dejar `main` ejecutable y actualizar esta hoja de ruta.
+- Las tareas movidas a otra fase se registran explícitamente; no se eliminan sin
+  justificación.
+
+## Panel de fases
+
+| Fase | Estado | Depende de |
+| --- | --- | --- |
+| 0. Identidad y primera publicación | Completada | — |
+| 1. Red de seguridad y CI | Siguiente | Fase 0 |
+| 2. Integridad de datos | Pendiente | Fase 1 |
+| 3. Instancia única e IPC | Pendiente | Fase 1, fase 2 |
+| 4. Reproducción y proyección | Pendiente | Fase 1 |
+| 5. Red, tareas y miniaturas | Pendiente | Fase 1 |
+| 6. Rutas y empaquetado | Pendiente | Fase 2 |
+| 7. Generador de fondos | Pendiente | Fase 1 |
+| 8. Arquitectura y testabilidad | Pendiente | Fase 4 |
+| 9. Rendimiento medido | Pendiente | Fases 3, 4 y 5 |
+| 10. Funciones de producto | Pendiente | Fase 8 |
+
+---
+
+## Fase 0 — Identidad y primera publicación
+
+**Estado:** completada.
+
+**Objetivo:** dejar de usar la identidad de ejemplo y publicar una base estable.
+
+Completado:
+
+- [x] Distribución `selah-presenter`.
+- [x] Paquete Python `selah_presenter`.
+- [x] Comando `selah-presenter`.
+- [x] Nombre visible **Selah Presenter**.
+- [x] README, imports, tests y user agents actualizados.
+- [x] Variables `SELAH_PRESENTER_*` con compatibilidad temporal para
+      `HIMNARIO_*`.
+- [x] `uv sync --locked`, 82 tests, Ruff y wheel verificados.
+- [x] Primer commit y rama `main` publicados en `origin`.
+
+Trasladado a fases posteriores:
+
+- [ ] Renombrar el socket interno `himnario-wx` después de implementar el lock
+      de instancia única. Corresponde a la fase 3.
+- [ ] Renombrar la carpeta raíz del repositorio, si se decide hacerlo. No es
+      necesario para la identidad del paquete y corresponde a la fase 6.
+- [ ] Migrar `data/` a rutas de usuario. Corresponde a la fase 6.
+
+Deuda conocida al cerrar la fase:
+
+- `tests/test_extract_data.py` no pasaba el formateador antes del primer commit;
+  resolverlo en la fase 1.
+- La suite no cubre reproducción, proyección, GUI, caché de miniaturas ni
+  procesos externos; resolverlo progresivamente desde la fase 1.
+
+---
+
+## Fase 1 — Red de seguridad y CI
+
+**Estado:** siguiente.
+
+**Objetivo:** poder modificar reproducción y persistencia con pruebas que
+detecten regresiones.
+
+Tareas:
+
+- [ ] Configurar CI para lint, formato, tests unitarios y construcción del wheel.
+- [ ] Separar pruebas unitarias de integración con datos externos, mpv, OpenGL y
+      ffmpeg.
+- [ ] Crear fixtures propios para himnario, Biblia, historial y citas.
+- [ ] Crear un reproductor mpv falso y utilidades de reloj/timer.
+- [ ] Normalizar el formato pendiente de `tests/test_extract_data.py`.
+- [ ] Añadir logging mínimo y un manejador global de errores.
+- [ ] Medir una cobertura inicial sin fijar todavía un porcentaje arbitrario.
+
+Criterio de salida:
+
+- [ ] CI reproducible sin depender del corpus externo.
+- [ ] Pruebas de integración ejecutables de forma explícita.
+- [ ] Reproductor falso reutilizable por las fases 4 y 8.
+
+---
+
+## Fase 2 — Integridad de datos
+
+**Estado:** pendiente.
+
+**Objetivo:** impedir pérdida de historial, citas o Biblias.
+
+Tareas:
+
+- [ ] Helper único de escritura atómica con temporal, `fsync` y reemplazo.
+- [ ] Aplicarlo a historial, citas y configuración bíblica.
+- [ ] Persistir una copia candidata antes de modificar el estado en memoria.
+- [ ] Conservar archivos corruptos y recuperar la aplicación sin borrar datos.
+- [ ] Validar esquema y entradas por tipo en playlists y contenido.
+- [ ] Descargar e importar Biblias mediante staging y validación previa.
+- [ ] No reemplazar ni borrar una Biblia válida por un candidato inválido.
+- [ ] Añadir límites de descarga/descompresión y preferir HTTPS.
+- [ ] Añadir `BibleManager.close()` y un refresco por operación.
+
+Criterio de salida:
+
+- [ ] Un fallo de disco no impide reproducir ni proyectar.
+- [ ] Un archivo inválido nunca destruye la versión válida anterior.
+- [ ] Existen pruebas de escritura fallida, corrupción y colisiones.
+
+---
+
+## Fase 3 — Instancia única e IPC
+
+**Estado:** pendiente.
+
+**Objetivo:** garantizar que solo un proceso controle y escriba los datos.
+
+Tareas:
+
+- [ ] Adquirir un lock antes de cargar wx y mantenerlo durante todo el proceso.
+- [ ] Distinguir “sin instancia”, “instancia encontrada” y “error de IPC”.
+- [ ] Reintentar el reenvío durante el arranque y no abrir otra UI si falla.
+- [ ] Verificar el servidor TCP antes de reemplazar su archivo de puerto.
+- [ ] Añadir autenticación local al fallback TCP si se conserva.
+- [ ] Renombrar el socket a `selah-presenter-*` después de que el lock esté
+      activo.
+- [ ] Documentar y probar la convivencia con la instalación anterior.
+
+Criterio de salida:
+
+- [ ] Dos arranques simultáneos no pueden escribir los mismos datos.
+- [ ] El nombre histórico del socket ya no es necesario.
+
+---
+
+## Fase 4 — Reproducción y proyección
+
+**Estado:** pendiente.
+
+**Objetivo:** eliminar estados inconsistentes durante la operación en vivo.
+
+Tareas:
+
+- [ ] Corregir la reentrada del timer durante el inicio de video.
+- [ ] Eliminar `wx.YieldIfNeeded` de las transiciones críticas.
+- [ ] Separar tipo de medio y estado de reproducción.
+- [ ] Procesar `end-file` de audio y distinguir EOF, error y parada.
+- [ ] Sincronizar la pausa real de mpv y aplicar timeout solo durante carga.
+- [ ] Tratar `sub-add` como obligatorio para texto sobre video.
+- [ ] Hacer fallback a `TextPanel` si falla el subtítulo.
+- [ ] Corregir el fallback Wayland: fullscreen, pantalla y ventana negra.
+- [ ] Usar un archivo ASS único por proceso.
+- [ ] Separar himno seleccionado de himno en reproducción al filtrar.
+
+Criterio de salida:
+
+- [ ] Es imposible reproducir con el controlador en `idle`.
+- [ ] Todo error de audio o video termina en un estado visible.
+- [ ] No puede proyectarse un fondo silenciosamente sin texto.
+
+---
+
+## Fase 5 — Red, tareas y miniaturas
+
+**Estado:** pendiente.
+
+**Objetivo:** controlar el ciclo de vida de operaciones asíncronas.
+
+Tareas:
+
+- [ ] Crear un gestor de tareas propiedad de la aplicación.
+- [ ] Añadir generación de operación para ignorar respuestas obsoletas.
+- [ ] Definir cancelación y comportamiento al cerrar diálogos.
+- [ ] Configurar timeout y reintentos de `yt-dlp`.
+- [ ] Validar hosts e IDs de YouTube.
+- [ ] Registrar todos los callbacks pendientes por miniatura.
+- [ ] Dejar de memorizar fallos de miniatura permanentemente.
+- [ ] Añadir TTL/LRU a memoria y disco.
+
+Criterio de salida:
+
+- [ ] Cerrar un diálogo no deja una instalación silenciosa a medias.
+- [ ] Una búsqueda bloqueada no inutiliza la pestaña indefinidamente.
+- [ ] Todas las filas que esperan una miniatura reciben notificación.
+
+---
+
+## Fase 6 — Rutas y empaquetado
+
+**Estado:** pendiente.
+
+**Objetivo:** que el wheel funcione fuera del árbol de desarrollo.
+
+Tareas:
+
+- [ ] Crear e inyectar `AppPaths`.
+- [ ] Separar recursos, datos de usuario, configuración, caché y logs.
+- [ ] Migrar datos actuales con copia de seguridad.
+- [ ] Resolver `~`, rutas relativas y variables de entorno.
+- [ ] Probar el wheel en un entorno limpio.
+- [ ] Documentar requisitos de wxPython, mpv/libmpv, ffmpeg y OpenGL.
+- [ ] Decidir si se renombra la carpeta raíz del repositorio.
+
+Criterio de salida:
+
+- [ ] El wheel no escribe dentro de la instalación Python.
+- [ ] Los datos sobreviven a una actualización.
+- [ ] La instalación funciona fuera del checkout.
+
+---
+
+## Fase 7 — Generador de fondos
+
+**Estado:** pendiente.
+
+**Objetivo:** hacer determinista y atómica la generación de fondos.
+
+Tareas:
+
+- [ ] Corregir GLSL indefinido en `pow` y `smoothstep`.
+- [ ] Probar todas las escenas y paletas.
+- [ ] Verificar cierre del bucle y determinismo.
+- [ ] Validar valores finitos y rangos de CLI.
+- [ ] Añadir `--force` y evitar sobrescrituras accidentales.
+- [ ] Codificar a temporal y publicar el MP4 al finalizar.
+- [ ] Drenar stderr de ffmpeg y añadir timeout/cancelación.
+- [ ] Corregir o documentar el relleno de colores personalizados.
+- [ ] Aislar el monkeypatch de detección de libmpv.
+
+Criterio de salida:
+
+- [ ] Un fallo de ffmpeg no deja un MP4 parcial en el destino.
+- [ ] Todas las escenas pasan las pruebas de bucle y determinismo.
+- [ ] La CLI rechaza configuraciones inválidas o peligrosas.
+
+---
+
+## Fase 8 — Arquitectura y testabilidad
+
+**Estado:** pendiente.
+
+**Objetivo:** separar casos de uso, UI e infraestructura sin reescribir.
+
+Tareas:
+
+- [ ] Extraer el núcleo de reproducción fuera de `ui/`.
+- [ ] Definir un protocolo de reproductor y un adaptador wx.
+- [ ] Extraer `AppController` y reducir responsabilidades de `MainFrame`.
+- [ ] Pasar interfaces reducidas a las pestañas.
+- [ ] Convertir errores de frontera en tipos explícitos.
+- [ ] Añadir validación por tipo y migraciones a `PlaylistItem`.
+- [ ] Separar conceptualmente historial de lista de servicio.
+
+Criterio de salida:
+
+- [ ] Los flujos críticos se prueban sin wx, mpv ni pantalla.
+- [ ] `MainFrame` deja de contener reglas de negocio.
+- [ ] No se introduce un event bus ni un contenedor DI innecesario.
+
+---
+
+## Fase 9 — Rendimiento medido
+
+**Estado:** pendiente.
+
+**Objetivo:** mejorar fluidez sin optimizaciones especulativas.
+
+Tareas:
+
+- [ ] Medir arranque, cambio de pestaña, alta en historial, memoria y proyección.
+- [ ] Eliminar refrescos duplicados de `BibleManager`.
+- [ ] Actualizar el historial de forma incremental.
+- [ ] Cachear layout de texto por contenido y tamaño.
+- [ ] Evitar reescalado de alta calidad durante redimensionados interactivos.
+- [ ] Aplicar políticas LRU/TTL a miniaturas.
+
+Criterio de salida:
+
+- [ ] Cada cambio tiene una medición antes y después.
+- [ ] No se migra a SQLite ni se indexan himnos sin evidencia de necesidad.
+
+---
+
+## Fase 10 — Funciones de producto
+
+**Estado:** pendiente.
+
+**Objetivo:** ampliar la aplicación sobre una base estable.
+
+Candidatos:
+
+- [ ] Plan de servicio separado del historial: orden, duplicados y notas.
+- [ ] Preflight de archivos, Biblias, fondos, red y segunda pantalla.
+- [ ] Paginación real de textos largos.
+- [ ] Selector visual de fondos y temas.
+- [ ] Búsqueda bíblica por texto y referencia directa.
+- [ ] Selección y recuperación de pantallas de proyección.
+- [ ] Exportación/importación de un paquete portable de servicio.
+
+Cada función necesitará su propia especificación y criterios de aceptación antes
+de implementarse.
+
+---
+
+## Definición de terminado
+
+Una tarea solo se considera terminada cuando:
+
+- [ ] Tiene prueba de regresión o justificación explícita de por qué no aplica.
+- [ ] El error se maneja de forma visible y registrable.
+- [ ] Ruff y los tests pasan.
+- [ ] La documentación y esta hoja de ruta están actualizadas.
+- [ ] No introduce escrituras no atómicas, procesos sin timeout ni nuevas
+      dependencias sin justificar.
+- [ ] Se verificó manualmente el flujo afectado.
