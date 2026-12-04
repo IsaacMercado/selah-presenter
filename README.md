@@ -1,5 +1,7 @@
 # Selah Presenter
 
+[![CI](https://github.com/IsaacMercado/selah-presenter/actions/workflows/ci.yml/badge.svg)](https://github.com/IsaacMercado/selah-presenter/actions/workflows/ci.yml)
+
 **Selah Presenter** es una aplicación para iglesia en **wxPython** con tres
 pestañas a la izquierda y un panel fijo de historial y reproducción a la
 derecha:
@@ -137,6 +139,9 @@ Las Biblias descargadas se guardan en `data/bibles/` y la versión seleccionada
 en `data/bible_settings.json`. La RV1960 en JSON de `../himnario/Biblia/` se
 mantiene como versión integrada.
 
+Los errores y eventos de diagnóstico se registran en
+`data/logs/selah-presenter.log`, con rotación automática.
+
 ## Extraer tiempos de las diapositivas
 
 `scripts/extract_data.py` recorre los videos de `data/Video/`, detecta cuándo
@@ -234,9 +239,29 @@ Homebrew). Si el wheel ya está en la caché de uv, `uv run` funciona igual.
 
 ## Pruebas
 
+La suite unitaria es hermética y no necesita el corpus externo, GUI ni mpv:
+
 ```bash
-./scripts/uv run python -m unittest discover -s tests
+./scripts/uv run python -m unittest discover -s tests/unit -t .
 ```
+
+Las pruebas de integración usan el corpus real y OpenGL cuando están
+disponibles; si faltan, se marcan como omitidas:
+
+```bash
+./scripts/uv run python -m unittest discover -s tests/integration -t .
+```
+
+Para medir cobertura:
+
+```bash
+./scripts/uv run coverage run --branch \
+    -m unittest discover -s tests/unit -t .
+./scripts/uv run coverage report
+```
+
+GitHub Actions ejecuta lint, formato, pruebas unitarias, cobertura, la suite de
+integración y la construcción del wheel.
 
 ## Atajos
 
