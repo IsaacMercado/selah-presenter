@@ -81,8 +81,8 @@ detecten regresiones.
 Tareas:
 
 - [x] Configurar CI para lint, formato, tests unitarios y construcción del wheel.
-- [x] Separar pruebas unitarias de integración con datos externos, OpenGL y
-      procesos externos.
+- [x] Separar pruebas unitarias de integración con datos externos, mpv, OpenGL
+      y ffmpeg.
 - [x] Crear fixtures propios para himnario, Biblia, historial y citas.
 - [x] Crear un reproductor falso y utilidades de reloj/timer.
 - [x] Normalizar el formato pendiente de `tests/test_extract_data.py`.
@@ -92,8 +92,8 @@ Tareas:
 Evidencia:
 
 - 83 pruebas unitarias herméticas.
-- 8 pruebas de integración locales cuando hay corpus y OpenGL; se omiten
-  limpiamente cuando faltan.
+- 10 pruebas de integración locales cuando hay corpus, OpenGL, ffmpeg y libmpv;
+  se omiten limpiamente cuando faltan.
 - Cobertura inicial: **20 %**, sin umbral artificial.
 - Workflow `CI` con los jobs *Lint, unit tests and coverage* y *Build
   distribution*.
