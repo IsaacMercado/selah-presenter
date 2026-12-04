@@ -27,8 +27,8 @@ Presenter*).
 | 2. Integridad de datos | Completada | Fase 1 |
 | 3. Instancia única e IPC | Completada | Fase 1, fase 2 |
 | 4. Reproducción y proyección | Completada | Fase 1 |
-| 5. Red, tareas y miniaturas | Siguiente | Fase 1 |
-| 6. Rutas y empaquetado | Pendiente | Fase 2 |
+| 5. Red, tareas y miniaturas | Completada | Fase 1 |
+| 6. Rutas y empaquetado | Siguiente | Fase 2 |
 | 7. Generador de fondos | Pendiente | Fase 1 |
 | 8. Arquitectura y testabilidad | Pendiente | Fase 4 |
 | 9. Rendimiento medido | Pendiente | Fases 3, 4 y 5 |
@@ -234,32 +234,49 @@ Criterio de salida:
 
 ## Fase 5 — Red, tareas y miniaturas
 
-**Estado:** siguiente.
+**Estado:** completada.
 
 **Objetivo:** controlar el ciclo de vida de operaciones asíncronas.
 
 Tareas:
 
-- [ ] Crear un gestor de tareas propiedad de la aplicación.
-- [ ] Añadir generación de operación para ignorar respuestas obsoletas.
-- [ ] Definir cancelación y comportamiento al cerrar diálogos.
-- [ ] Configurar timeout y reintentos de `yt-dlp`.
-- [ ] Validar hosts e IDs de YouTube.
-- [ ] Registrar todos los callbacks pendientes por miniatura.
-- [ ] Dejar de memorizar fallos de miniatura permanentemente.
-- [ ] Añadir TTL/LRU a memoria y disco.
+- [x] Crear un gestor de tareas propiedad de la aplicación.
+- [x] Añadir generación de operación para ignorar respuestas obsoletas.
+- [x] Definir cancelación y comportamiento al cerrar diálogos.
+- [x] Configurar timeout y reintentos de `yt-dlp`.
+- [x] Validar hosts e IDs de YouTube.
+- [x] Registrar todos los callbacks pendientes por miniatura.
+- [x] Dejar de memorizar fallos de miniatura permanentemente.
+- [x] Añadir TTL/LRU a memoria y disco.
+
+Evidencia:
+
+- `TaskManager` usa generaciones por clave, tokens de cancelación y descarta
+  callbacks obsoletos o posteriores al cierre.
+- `MainFrame` posee el gestor y lo cierra antes de destruir la interfaz.
+- Las búsquedas nuevas cancelan la anterior; resultados tardíos se ignoran.
+- Catálogo y descarga de Biblias usan tareas; no se puede cerrar el catálogo
+  mientras una instalación sigue en curso.
+- `yt-dlp` usa timeout, `noplaylist` y reintentos acotados.
+- El parser acepta solo hosts reales de YouTube y valida el formato del ID.
+- La caché de miniaturas notifica a todos los solicitantes, reintenta fallos,
+  limita memoria/disco y aplica TTL de siete días.
+- 151 pruebas unitarias y 13 de integración locales.
+- Cobertura: **38 %**.
+- CI validada: `47436823908`.
+- Commits: `39e7650` y `e13115d`.
 
 Criterio de salida:
 
-- [ ] Cerrar un diálogo no deja una instalación silenciosa a medias.
-- [ ] Una búsqueda bloqueada no inutiliza la pestaña indefinidamente.
-- [ ] Todas las filas que esperan una miniatura reciben notificación.
+- [x] Cerrar un diálogo no deja una instalación silenciosa a medias.
+- [x] Una búsqueda bloqueada no inutiliza la pestaña indefinidamente.
+- [x] Todas las filas que esperan una miniatura reciben notificación.
 
 ---
 
 ## Fase 6 — Rutas y empaquetado
 
-**Estado:** pendiente.
+**Estado:** siguiente.
 
 **Objetivo:** que el wheel funcione fuera del árbol de desarrollo.
 

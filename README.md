@@ -35,7 +35,8 @@ En YouTube el arranque puede tardar unos segundos; el panel derecho muestra
 “Cargando… N s”. El selector **Calidad** permite pedir 1080p, 720p, 480p, 360p,
 240p o Auto antes de reproducir. Los errores de audio y video terminan en un
 estado visible; la pausa se sincroniza con mpv y el timeout de inicio solo se
-aplica mientras el contenido sigue cargando.
+aplica mientras el contenido sigue cargando. Las búsquedas usan timeout y
+reintentos acotados; una búsqueda nueva descarta la respuesta de la anterior.
 
 ## Segunda pantalla
 
@@ -112,9 +113,11 @@ partes:
   (`Reproducir`, `Proyectar`).
 
 El historial se guarda solo en `data/historial.json` (se puede cambiar con
-`SELAH_PRESENTER_HISTORY`) y se restaura al abrir. Las listas exportadas usan el mismo
-formato JSON, así que también sirven como respaldo. Las miniaturas de YouTube
-se descargan en segundo plano y se cachean en `data/thumbnails/`.
+`SELAH_PRESENTER_HISTORY`) y se restaura al abrir. Las listas exportadas usan el
+mismo formato JSON, así que también sirven como respaldo. Las miniaturas de
+YouTube se descargan en segundo plano y se cachean en `data/thumbnails/`, con
+límites LRU en memoria y disco, TTL de siete días y reintento tras fallos. Todas
+las filas que esperan una misma miniatura reciben la imagen cuando termina.
 
 El modelo es `PlaylistItem` (`src/selah_presenter/playlist.py`): `kind`
 (himno, versículo, texto, video, YouTube), `title`, `ref`, `subtitle`, `body`,
@@ -333,7 +336,9 @@ revisa cada uno antes de redistribuirlo.
 Las descargas tienen límites de tamaño, se validan en un archivo temporal antes
 de publicarse y nunca borran una versión válida si el candidato falla. Si ya
 existe un módulo con el mismo nombre, la interfaz pide confirmación antes de
-reemplazarlo.
+reemplazarlo. La descarga del catálogo y de módulos se ejecuta como tareas de la
+aplicación; mientras una descarga está en curso no se puede cerrar el catálogo,
+evitando una instalación silenciosa a medias.
 
 ## Fondos animados
 
