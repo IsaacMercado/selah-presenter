@@ -23,8 +23,8 @@ Presenter*).
 | Fase | Estado | Depende de |
 | --- | --- | --- |
 | 0. Identidad y primera publicación | Completada | — |
-| 1. Red de seguridad y CI | Siguiente | Fase 0 |
-| 2. Integridad de datos | Pendiente | Fase 1 |
+| 1. Red de seguridad y CI | Completada | Fase 0 |
+| 2. Integridad de datos | Siguiente | Fase 1 |
 | 3. Instancia única e IPC | Pendiente | Fase 1, fase 2 |
 | 4. Reproducción y proyección | Pendiente | Fase 1 |
 | 5. Red, tareas y miniaturas | Pendiente | Fase 1 |
@@ -65,7 +65,7 @@ Trasladado a fases posteriores:
 Deuda conocida al cerrar la fase:
 
 - `tests/test_extract_data.py` no pasaba el formateador antes del primer commit;
-  resolverlo en la fase 1.
+  resuelto en la fase 1.
 - La suite no cubre reproducción, proyección, GUI, caché de miniaturas ni
   procesos externos; resolverlo progresivamente desde la fase 1.
 
@@ -73,33 +73,45 @@ Deuda conocida al cerrar la fase:
 
 ## Fase 1 — Red de seguridad y CI
 
-**Estado:** siguiente.
+**Estado:** completada.
 
 **Objetivo:** poder modificar reproducción y persistencia con pruebas que
 detecten regresiones.
 
 Tareas:
 
-- [ ] Configurar CI para lint, formato, tests unitarios y construcción del wheel.
-- [ ] Separar pruebas unitarias de integración con datos externos, mpv, OpenGL y
-      ffmpeg.
-- [ ] Crear fixtures propios para himnario, Biblia, historial y citas.
-- [ ] Crear un reproductor mpv falso y utilidades de reloj/timer.
-- [ ] Normalizar el formato pendiente de `tests/test_extract_data.py`.
-- [ ] Añadir logging mínimo y un manejador global de errores.
-- [ ] Medir una cobertura inicial sin fijar todavía un porcentaje arbitrario.
+- [x] Configurar CI para lint, formato, tests unitarios y construcción del wheel.
+- [x] Separar pruebas unitarias de integración con datos externos, OpenGL y
+      procesos externos.
+- [x] Crear fixtures propios para himnario, Biblia, historial y citas.
+- [x] Crear un reproductor falso y utilidades de reloj/timer.
+- [x] Normalizar el formato pendiente de `tests/test_extract_data.py`.
+- [x] Añadir logging mínimo y un manejador global de errores.
+- [x] Medir una cobertura inicial sin fijar todavía un porcentaje arbitrario.
+
+Evidencia:
+
+- 83 pruebas unitarias herméticas.
+- 8 pruebas de integración locales cuando hay corpus y OpenGL; se omiten
+  limpiamente cuando faltan.
+- Cobertura inicial: **20 %**, sin umbral artificial.
+- Workflow `CI` con los jobs *Lint, unit tests and coverage* y *Build
+  distribution*.
+- Ejecución de CI validada: `47428331041`.
+- Commits: `fc49f0a`, `c1ea7df` y `f1b4758`.
+- Logs rotativos en `data/logs/selah-presenter.log`.
 
 Criterio de salida:
 
-- [ ] CI reproducible sin depender del corpus externo.
-- [ ] Pruebas de integración ejecutables de forma explícita.
-- [ ] Reproductor falso reutilizable por las fases 4 y 8.
+- [x] CI reproducible sin depender del corpus externo.
+- [x] Pruebas de integración ejecutables de forma explícita.
+- [x] Reproductor falso reutilizable por las fases 4 y 8.
 
 ---
 
 ## Fase 2 — Integridad de datos
 
-**Estado:** pendiente.
+**Estado:** siguiente.
 
 **Objetivo:** impedir pérdida de historial, citas o Biblias.
 
