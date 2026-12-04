@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Project uv wrapper: builds wxPython against Homebrew's wxWidgets.
+#
+# Why this exists:
+#   PyPI has no Linux wheels for wxPython, so uv builds it from the sdist. By
+#   default the sdist bundles and builds its own copy of wxWidgets, which needs
+#   GTK 3 development headers (gtk+-3.0.pc). On Fedora Atomic we don't layer
+#   rpm packages, so instead we compile wxPython against the Homebrew
+#   wxWidgets/GTK stack that is already installed.
+#
+# Usage:
+#   ./scripts/uv                 # uv sync --locked
+#   ./scripts/uv add wxPython    # uv add wxPython
+#   ./scripts/uv run python      # uv run python
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+brew_prefix="${HOMEBREW_PREFIX:-/home/linuxbrew/.linuxbrew}"
+wx_real="$brew_prefix/opt/wxwidgets/bin/wx-config"
+
+if [ ! -x "$wx_real" ]; then
+    echo "error: wx-config not found at $wx_real. Run: brew install wxwidgets" >&2
+    exit 1
+fi
+
+# wxPython's build calls wx-config and pkg-config directly, so these must be
+# in the environment of the build subprocess.
+export WX_CONFIG_REAL="$wx_real"
+export WX_CONFIG="$root/scripts/wx-config-brew"
+export PKG_CONFIG_PATH="$brew_prefix/lib/pkgconfig:$brew_prefix/share/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+export WXPYTHON_BUILD_ARGS="--use_syswx --jobs=$(nproc)"
+
+if [ "$#" -eq 0 ]; then
+    set -- sync --locked
+fi
+
+cd "$root"
+exec uv "$@"

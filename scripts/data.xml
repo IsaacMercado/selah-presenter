@@ -1,0 +1,617 @@
+<?xml version="1.0" encoding="UTF-8"?> 
+<himnos> 
+	<h n="1" t="Cantad alegres al Señor" s="4"/> 
+	<h n="2" t="Da gloria al Señor" s="9"/> 
+	<h n="3" t="Unidos en espíritu" s="7"/> 
+	<h n="4" t="Alabanzas sin cesar" s="7"/> 
+	<h n="5" t="A ti, glorioso Dios" s="7"/> 
+	<h n="6" t="¡Hosanna!" s="5"/> 
+	<h n="7" t="Oh Dios, mi soberano Rey" s="5"/> 
+	<h n="8" t="¡Suenen dulces himnos!" s="17"/> 
+	<h n="9" t="Alabemos al Señor" s="3"/> 
+	<h n="10" t="Alaba al Dios de Abraham" s="7"/> 
+	<h n="11" t="Alma, bendice al Señor" s="7"/> 
+	<h n="12" t="Todos juntos reunidos" s="5"/> 
+	<h n="13" t="Al Dios invisible" s="9"/> 
+	<h n="14" t="Engrandecido sea Dios" s="9"/> 
+	<h n="15" t="Loámoste, ¡oh Dios!" s="7"/> 
+	<h n="16" t="A nuestro Padre Dios" s="7"/> 
+	<h n="17" t="Oh Padre, eterno Dios" s="7"/> 
+	<h n="18" t="Load al Padre" s="7"/> 
+	<h n="19" t="Padre nuestro" s="7"/> 
+	<h n="20" t="A Dios, el Padre celestial" s="2"/> 
+	<h n="21" t="Gloria sea al Padre" s="3"/> 
+	<h n="22" t="Jehová está en su santo templo" s="3"/> 
+	<h n="23" t="¡Silencio! ¡Silencio!" s="7"/> 
+	<h n="24" t="Imploramos tu presencia" s="4"/> 
+	<h n="25" t="Siento la presencia del Señor" s="3"/> 
+	<h n="26" t="Aquí reunidos" s="7"/> 
+	<h n="27" t="¡Oh Pastor divino, escucha!" s="9"/> 
+	<h n="28" t="Tu pueblo jubiloso" s="7"/> 
+	<h n="29" t="Del culto el tiempo llega" s="7"/> 
+	<h n="30" t="Abre mis ojos" s="3"/> 
+	<h n="31" t="¡Oh, Señor! al orar" s="3"/> 
+	<h n="32" t="Nos reunimos en tu santuario" s="3"/> 
+	<h n="33" t="Tu presencia, Padre amante, invocamos" s="3"/> 
+	<h n="34" t="En momentos así" s="4"/> 
+	<h n="35" t="Oye, oh Señor" s="2"/> 
+	<h n="36" t="¡Oh, Dios, que oyes cada oración!" s="3"/> 
+	<h n="37" t="Dios os guarde" s="9"/> 
+	<h n="38" t="Que Dios te guarde" s="5"/> 
+	<h n="39" t="Despide hoy tu grey" s="3"/> 
+	<h n="40" t="Shalom" s="4"/> 
+	<h n="41" t="Gracia, amor y comunión" s="4"/> 
+	<h n="42" t="Queda, Señor" s="3"/> 
+	<h n="43" t="Agua de vida" s="3"/> 
+	<h n="44" t="Despídenos con tu bendición" s="3"/> 
+	<h n="45" t="Después, Señor" s="7"/> 
+	<h n="46" t="Hoy amanece" s="5"/> 
+	<h n="47" t="Por la mañana" s="5"/> 
+	<h n="48" t="Oh Dios, si he ofendido un corazón" s="9"/> 
+	<h n="49" t="Cristo, ya la noche cierra" s="5"/> 
+	<h n="50" t="Baja el sol" s="13"/> 
+	<h n="51" t="Nuestro sol se pone ya" s="7"/> 
+	<h n="52" t="Señor Jesús, el día ya se fue" s="7"/> 
+	<h n="53" t="¡Oh amor de Dios!" s="10"/> 
+	<h n="54" t="Tan bueno es Dios" s="4"/> 
+	<h n="55" t="Grande, Señor, es tu misericordia" s="7"/> 
+	<h n="56" t="De tal manera amó" s="2"/> 
+	<h n="57" t="Mi Dios me ama" s="9"/> 
+	<h n="58" t="Grande es el amor divino" s="9"/> 
+	<h n="59" t="Mirad qué amor" s="4"/> 
+	<h n="60" t="¡Santo! ¡Santo! ¡Santo! Tu gloria llena" s="7"/> 
+	<h n="61" t="Santo, Santo, Santo, Dios Omnipotente" s="7"/> 
+	<h n="62" t="Santo, Santo, Santo, santo es el Señor" s="5"/> 
+	<h n="63" t="Al Rey adorad" s="8"/> 
+	<h n="64" t="Yo canto el poder de Dios" s="7"/> 
+	<h n="65" t="El mundo es de mi Dios" s="7"/> 
+	<h n="66" t="¿Sabes cuántos?" s="7"/> 
+	<h n="67" t="¡Señor, yo te conozco!" s="9"/> 
+	<h n="68" t="Todo lo que ha creado Dios" s="9"/> 
+	<h n="69" t="Señor, mi Dios" s="15"/> 
+	<h n="70" t="¡Nuestro Dios reina!" s="3"/> 
+	<h n="71" t="Cada cosa hermosa" s="10"/> 
+	<h n="72" t="Fue un milagro" s="10"/> 
+	<h n="73" t="La creación" s="10"/> 
+	<h n="74" t="Himno al Creador" s="7"/> 
+	<h n="75" t="Grande es Jehová" s="7"/> 
+	<h n="76" t="Eterno Dios, mi Creador" s="5"/> 
+	<h n="77" t="Sea exaltado" s="4"/> 
+	<h n="78" t="¡Al mundo paz!" s="4"/> 
+	<h n="79" t="Se oye un canto en alta esfera" s="7"/> 
+	<h n="80" t="Venid, pastorcillos" s="7"/> 
+	<h n="81" t="Noche de paz" s="7"/> 
+	<h n="82" t="Ya repican las campanas" s="7"/> 
+	<h n="83" t="La primera Navidad" s="9"/> 
+	<h n="84" t="Ve, dilo en las montañas" s="8"/> 
+	<h n="85" t="Allá en el pesebre" s="7"/> 
+	<h n="86" t="A medianoche en Belén" s="7"/> 
+	<h n="87" t="Venid, fieles todos" s="7"/> 
+	<h n="88" t="Oh, aldehuela de Belén" s="7"/> 
+	<h n="89" t="Cristianos alegraos hoy" s="7"/> 
+	<h n="90" t="Somos del oriente" s="11"/> 
+	<h n="91" t="¿Qué niño es este?" s="7"/> 
+	<h n="92" t="Ángeles cantando están" s="5"/> 
+	<h n="93" t="Hubo Uno que quiso" s="7"/> 
+	<h n="94" t="Sangró mi soberano Dios" s="5"/> 
+	<h n="95" t="Un día" s="9"/> 
+	<h n="96" t="Al contemplar la excelsa cruz" s="5"/> 
+	<h n="97" t="En el monte Calvario" s="9"/> 
+	<h n="98" t="Rostro divino" s="5"/> 
+	<h n="99" t="Jamás podrá alguien separarnos" s="7"/> 
+	<h n="100" t="¡Dulces momentos!" s="5"/> 
+	<h n="101" t="Cabeza sacrosanta" s="7"/> 
+	<h n="102" t="Cordero de Dios" s="7"/> 
+	<h n="103" t="Jesús resucitado" s="7"/> 
+	<h n="104" t="La tumba le encerró" s="7"/> 
+	<h n="105" t="Cristo ha resucitado" s="5"/> 
+	<h n="106" t="Tuya es la gloria" s="7"/> 
+	<h n="107" t="Canto el gran amor" s="9"/> 
+	<h n="108" t="Amigo fiel es Cristo" s="9"/> 
+	<h n="109" t="Un buen amigo tengo yo" s="9"/> 
+	<h n="110" t="Cristo es el mejor amigo" s="9"/> 
+	<h n="111" t="Como Jesús no hay otro amigo" s="7"/> 
+	<h n="112" t="Ningún otro me amó cual Cristo" s="7"/> 
+	<h n="113" t="Amor que no me dejarás" s="5"/> 
+	<h n="114" t="Dime la antigua historia" s="10"/> 
+	<h n="115" t="¡Oh, cuán grande amor!" s="3"/> 
+	<h n="116" t="Cristo está a mi lado" s="7"/> 
+	<h n="117" t="No sé por qué" s="7"/> 
+	<h n="118" t="Cuando estés cansado y abatido" s="9"/> 
+	<h n="119" t="De su trono, mi Jesús" s="7"/> 
+	<h n="120" t="¡Cuánto me alegra!" s="7"/> 
+	<h n="121" t="Es Jesucristo la vida, la luz" s="7"/> 
+	<h n="122" t="Divino pastor" s="7"/> 
+	<h n="123" t="¡Cuánto nos ama Jesús!" s="3"/> 
+	<h n="124" t="Ama el Pastor sus ovejas" s="10"/> 
+	<h n="125" t="Infinito amor de Cristo" s="4"/> 
+	<h n="126" t="Abrigadas y salvas en el redil" s="9"/> 
+	<h n="127" t="Cristo, nombre dulce" s="7"/> 
+	<h n="128" t="¡Tu nombre es dulce, buen Jesús!" s="9"/> 
+	<h n="129" t="Cual Jesús no hay otro nombre" s="13"/> 
+	<h n="130" t="Cristo, Cristo, Cristo" s="3"/> 
+	<h n="131" t="Bendito es el nombre de Jesús" s="5"/> 
+	<h n="132" t="Dulce, hermoso nombre es Jesús" s="7"/> 
+	<h n="133" t="Venid, con cánticos venid" s="9"/> 
+	<h n="134" t="Cual mirra fragante" s="10"/> 
+	<h n="135" t="Cristo, nombre sublime" s="2"/> 
+	<h n="136" t="¡Oh, cuánto amo a Cristo!" s="7"/> 
+	<h n="137" t="De Jesús el nombre invoca" s="7"/> 
+	<h n="138" t="De mi amante Salvador" s="17"/> 
+	<h n="139" t="La tierna voz del Salvador" s="9"/> 
+	<h n="140" t="Te quiero, te quiero" s="9"/> 
+	<h n="141" t="¡Alabadle!" s="12"/> 
+	<h n="142" t="Venid, cantad, de gozo en plenitud" s="13"/> 
+	<h n="143" t="Digno eres tú" s="7"/> 
+	<h n="144" t="Mi Salvador" s="3"/> 
+	<h n="145" t="Con acentos de alegría" s="10"/> 
+	<h n="146" t="Ni en la tierra" s="4"/> 
+	<h n="147" t="A Dios sea gloria" s="13"/> 
+	<h n="148" t="Solo Cristo" s="2"/> 
+	<h n="149" t="Junto a la cruz do Jesús murió" s="9"/> 
+	<h n="150" t="A Cristo doy mi canto" s="9"/> 
+	<h n="151" t="Por eso le amo" s="5"/> 
+	<h n="152" t="A ti, Jesús" s="3"/> 
+	<h n="153" t="Ved a Cristo" s="9"/> 
+	<h n="154" t="Dad gloria al Cordero Rey" s="9"/> 
+	<h n="155" t="En Sion Jesús hoy reina" s="7"/> 
+	<h n="156" t="A Cristo coronad" s="7"/> 
+	<h n="157" t="¡Majestad!" s="5"/> 
+	<h n="158" t="Amanece ya la mañana de oro" s="9"/> 
+	<h n="159" t="Yo espero la mañana" s="9"/> 
+	<h n="160" t="Viene otra vez nuestro Salvador" s="13"/> 
+	<h n="161" t="¡Oh! cuán gratas las nuevas" s="10"/> 
+	<h n="162" t="En presencia estar de Cristo" s="9"/> 
+	<h n="163" t="Cristo viene, esto es cierto" s="9"/> 
+	<h n="164" t="Jesús pronto volverá" s="9"/> 
+	<h n="165" t="¡Vendrá el Señor!" s="13"/> 
+	<h n="166" t="Siervos de Dios, la trompeta tocad" s="9"/> 
+	<h n="167" t="¿Quién en deslumbrante gloria?" s="10"/> 
+	<h n="168" t="El Rey que viene" s="9"/> 
+	<h n="169" t="Cuando suene la trompeta" s="10"/> 
+	<h n="170" t="La segunda venida de Cristo" s="9"/> 
+	<h n="171" t="¿Has oído el mensaje?" s="17"/> 
+	<h n="172" t="Promesa dulce" s="9"/> 
+	<h n="173" t="¿Será al albor?" s="10"/> 
+	<h n="174" t="Mira los hitos" s="7"/> 
+	<h n="175" t="Ved a Cristo, que se acerca" s="7"/> 
+	<h n="176" t="Tú verás al Rey viniendo" s="7"/> 
+	<h n="177" t="Los tres mensajes angélicos" s="9"/> 
+	<h n="178" t="Contemplé la gloria" s="10"/> 
+	<h n="179" t="¡Cristo viene! Aquel día se acerca" s="7"/> 
+	<h n="180" t="Sí, lo veremos" s="7"/> 
+	<h n="181" t="Una esperanza" s="6"/> 
+	<h n="182" t="Veremos a Cristo" s="6"/> 
+	<h n="183" t="No me olvidé de ti" s="9"/> 
+	<h n="184" t="Nunca te rindas" s="6"/> 
+	<h n="185" t="Al cielo voy" s="7"/> 
+	<h n="186" t="Hace años escuché" s="7"/> 
+	<h n="187" t="Aunque anochezca" s="5"/> 
+	<h n="188" t="Gran alegría" s="11"/> 
+	<h n="189" t="Cristo muy pronto vendrá" s="3"/> 
+	<h n="190" t="Santo Espíritu de Cristo" s="9"/> 
+	<h n="191" t="La nueva proclamad" s="17"/> 
+	<h n="192" t="Llena mi ser" s="3"/> 
+	<h n="193" t="Dios nos ha dado promesa" s="9"/> 
+	<h n="194" t="Vive en mí" s="7"/> 
+	<h n="195" t="Abre mis ojos a la luz" s="9"/> 
+	<h n="196" t="Santo Espíritu de Dios" s="4"/> 
+	<h n="197" t="Dulce Espíritu" s="4"/> 
+	<h n="198" t="Desciende, Espíritu de amor" s="5"/> 
+	<h n="199" t="Movidos por tu Espíritu" s="7"/> 
+	<h n="200" t="Bautízanos hoy" s="7"/> 
+	<h n="201" t="Canción del Espíritu" s="7"/> 
+	<h n="202" t="Danos el fuego" s="5"/> 
+	<h n="203" t="Santo Espíritu llena mi vida" s="5"/> 
+	<h n="204" t="Oh, cantádmelas otra vez" s="10"/> 
+	<h n="205" t="Dadme la Biblia" s="9"/> 
+	<h n="206" t="Padre, tu Palabra es mi delicia" s="7"/> 
+	<h n="207" t="Dios nos habla" s="7"/> 
+	<h n="208" t="¡Santa Biblia!" s="9"/> 
+	<h n="209" t="La Biblia nos habla de Cristo" s="13"/> 
+	<h n="210" t="Huye cual ave" s="7"/> 
+	<h n="211" t="Fija tus ojos en Cristo" s="7"/> 
+	<h n="212" t="A tu puerta Cristo está" s="7"/> 
+	<h n="213" t="Tierno y amante, Jesús nos invita" s="10"/> 
+	<h n="214" t="Mientras Jesús te llama" s="7"/> 
+	<h n="215" t="Con voz benigna te llama Jesús" s="8"/> 
+	<h n="216" t="Dios al pródigo llama" s="10"/> 
+	<h n="217" t="Bienvenida da Jesús" s="7"/> 
+	<h n="218" t="A Jesucristo ven sin tardar" s="7"/> 
+	<h n="219" t="Tan triste y tan lejos de Dios" s="15"/> 
+	<h n="220" t="Allá la puerta abierta está" s="7"/> 
+	<h n="221" t="Puertas abiertas encontrarán" s="9"/> 
+	<h n="222" t="Del trono celestial" s="9"/> 
+	<h n="223" t="Oí la voz del Salvador" s="7"/> 
+	<h n="224" t="Oí la voz del buen Jesús" s="9"/> 
+	<h n="225" t="Un hombre llegóse de noche a Jesús" s="13"/> 
+	<h n="226" t="Buscad primero" s="7"/> 
+	<h n="227" t="Preste oídos el humano" s="11"/> 
+	<h n="228" t="Me buscaréis y me hallaréis" s="3"/> 
+	<h n="229" t="¿Has pensado lo que puede costar?" s="13"/> 
+	<h n="230" t="Abre tu corazón" s="3"/> 
+	<h n="231" t="Todo en el altar" s="10"/> 
+	<h n="232" t="Entrégate en oración" s="3"/> 
+	<h n="233" t="Ven a la Fuente de vida" s="9"/> 
+	<h n="234" t="¿Temes que en la lucha?" s="10"/> 
+	<h n="235" t="La razón de vivir" s="9"/> 
+	<h n="236" t="A Jesús entrega todo" s="5"/> 
+	<h n="237" t="Jesús hoy espera entrar en tu ser" s="9"/> 
+	<h n="238" t="Yo escucho, buen Jesús" s="7"/> 
+	<h n="239" t="De Dios vagaba lejos yo" s="9"/> 
+	<h n="240" t="Te ruego, oh Dios" s="9"/> 
+	<h n="241" t="Perdón te ruego, mi Señor y Dios" s="5"/> 
+	<h n="242" t="Una es, Señor, mi petición" s="9"/> 
+	<h n="243" t="Entrego todo a Cristo" s="5"/> 
+	<h n="244" t="Padre, Dios" s="7"/> 
+	<h n="245" t="Cúmplase, oh Cristo, tu voluntad" s="5"/> 
+	<h n="246" t="Te quiero, mi Señor" s="9"/> 
+	<h n="247" t="Yo te seguiré" s="9"/> 
+	<h n="248" t="Que mi vida entera esté" s="9"/> 
+	<h n="249" t="Tal como soy" s="5"/> 
+	<h n="250" t="Padre, a tus pies me postro" s="10"/> 
+	<h n="251" t="No yo, sino él" s="9"/> 
+	<h n="252" t="Dejo el mundo" s="9"/> 
+	<h n="253" t="Tuyo soy, Jesús" s="9"/> 
+	<h n="254" t="Anhelo ser limpio" s="13"/> 
+	<h n="255" t="Oh Cristo, te adoro" s="9"/> 
+	<h n="256" t="Jesús, yo he prometido" s="9"/> 
+	<h n="257" t="¡Oh! ven, te invito, Cristo" s="9"/> 
+	<h n="258" t="Tú dejaste tu trono" s="13"/> 
+	<h n="259" t="Mi espíritu, alma y cuerpo" s="7"/> 
+	<h n="260" t="Junto a la cruz de Cristo" s="7"/> 
+	<h n="261" t="Salvador, a ti me rindo" s="9"/> 
+	<h n="262" t="Los tesoros del mundo" s="10"/> 
+	<h n="263" t="Entra en este corazón" s="7"/> 
+	<h n="264" t="Un día más por Cristo" s="13"/> 
+	<h n="265" t="La senda ancha dejaré" s="7"/> 
+	<h n="266" t="Vivo por Cristo" s="17"/> 
+	<h n="267" t="A la cruz de Cristo voy" s="5"/> 
+	<h n="268" t="Puedo oír tu voz llamando" s="7"/> 
+	<h n="269" t="Prefiero a mi Cristo" s="13"/> 
+	<h n="270" t="Meditar en Jesús" s="13"/> 
+	<h n="271" t="Hoy me llama el mundo en vano" s="7"/> 
+	<h n="272" t="De esclavitud" s="9"/> 
+	<h n="273" t="Tu vida, oh Salvador" s="9"/> 
+	<h n="274" t="¿Qué te daré, Maestro?" s="10"/> 
+	<h n="275" t="Humilde oración" s="3"/> 
+	<h n="276" t="Con nuestras mentes" s="7"/> 
+	<h n="277" t="Amarte más" s="9"/> 
+	<h n="278" t="¿Puede el mundo ver a Jesús en mí?" s="11"/> 
+	<h n="279" t="Transfórmame a tu imagen" s="5"/> 
+	<h n="280" t="Ser semejante a Jesús" s="10"/> 
+	<h n="281" t="He decidido seguir a Cristo" s="4"/> 
+	<h n="282" t="¡Brilla, Jesús!" s="9"/> 
+	<h n="283" t="Ven, Señor Jesús" s="2"/> 
+	<h n="284" t="Me dice el Salvador" s="9"/> 
+	<h n="285" t="Confío en Jesucristo" s="7"/> 
+	<h n="286" t="Hay una fuente sin igual" s="10"/> 
+	<h n="287" t="Rey de mi vida" s="7"/> 
+	<h n="288" t="Al contemplarte, mi Salvador" s="9"/> 
+	<h n="289" t="¿Qué me puede dar perdón?" s="7"/> 
+	<h n="290" t="Fuente de la vida eterna" s="7"/> 
+	<h n="291" t="Perdido, fui a mi Jesús" s="9"/> 
+	<h n="292" t="Por fe en Cristo, el Redentor" s="10"/> 
+	<h n="293" t="¿Quieres ser salvo de toda maldad?" s="10"/> 
+	<h n="294" t="En Jesús por fe confío" s="10"/> 
+	<h n="295" t="Las manos, Padre" s="7"/> 
+	<h n="296" t="Comprado con sangre por Cristo" s="10"/> 
+	<h n="297" t="Salvado con sangre por Cristo" s="7"/> 
+	<h n="298" t="Al Calvario, solo, Jesús ascendió" s="9"/> 
+	<h n="299" t="Hay vida en mirar" s="8"/> 
+	<h n="300" t="Lejos de mi Padre Dios" s="9"/> 
+	<h n="301" t="Cristo es mi amante Salvador" s="10"/> 
+	<h n="302" t="Grato es contar la historia" s="13"/> 
+	<h n="303" t="Sublime gracia" s="4"/> 
+	<h n="304" t="Mi Redentor, el Rey de gloria" s="13"/> 
+	<h n="305" t="Maravillosa su gracia es" s="10"/> 
+	<h n="306" t="Llegó Jesús" s="17"/> 
+	<h n="307" t="Roca de la eternidad" s="7"/> 
+	<h n="308" t="Dios descendió" s="15"/> 
+	<h n="309" t="La voz de Jesús" s="13"/> 
+	<h n="310" t="Cristo, centro de mi vida" s="7"/> 
+	<h n="311" t="Cuando junte Jesús las naciones" s="13"/> 
+	<h n="312" t="Día grande viene" s="13"/> 
+	<h n="313" t="La hora del Juicio" s="9"/> 
+	<h n="314" t="Cristo, Rey Omnipotente" s="7"/> 
+	<h n="315" t="El Juicio empezó" s="13"/> 
+	<h n="316" t="Hay un mundo feliz más allá" s="7"/> 
+	<h n="317" t="En el hogar do nunca habrá" s="7"/> 
+	<h n="318" t="En la mansión de mi Señor" s="9"/> 
+	<h n="319" t="Cuando mi lucha termine al final" s="7"/> 
+	<h n="320" t="Jamas se dice adios� alla" s="7"/> 
+	<h n="321" t="Allá sobre montes" s="11"/> 
+	<h n="322" t="Busquemos la patria" s="8"/> 
+	<h n="323" t="He de conocerle entonces" s="13"/> 
+	<h n="324" t="Pronto yo veré a Jesús" s="7"/> 
+	<h n="325" t="No puede el mundo ser mi hogar" s="7"/> 
+	<h n="326" t="Un día yo he de faltar" s="9"/> 
+	<h n="327" t="Jerusalén, mi amado hogar" s="10"/> 
+	<h n="328" t="¿Nos veremos junto al río?" s="9"/> 
+	<h n="329" t="En la célica morada" s="7"/> 
+	<h n="330" t="Hay un feliz Edén" s="7"/> 
+	<h n="331" t="La mañana gloriosa" s="7"/> 
+	<h n="332" t="En la tierra adonde iré" s="7"/> 
+	<h n="333" t="Aunque en esta vida" s="13"/> 
+	<h n="334" t="Cuánto anhelo llegar" s="8"/> 
+	<h n="335" t="Mi hogar celestial" s="7"/> 
+	<h n="336" t="Del bello país he leído" s="11"/> 
+	<h n="337" t="Nunca más adiós" s="13"/> 
+	<h n="338" t="Las riberas de dicha inmortal" s="7"/> 
+	<h n="339" t="A veces oigo un himno" s="10"/> 
+	<h n="340" t="¡Oh, qué música divina!" s="7"/> 
+	<h n="341" t="Más cerca del hogar" s="5"/> 
+	<h n="342" t="Después del río" s="13"/> 
+	<h n="343" t="Quiero llegar a ser parte del cielo" s="7"/> 
+	<h n="344" t="Entonad un himno" s="13"/> 
+	<h n="345" t="Canta y tus penas se irán" s="4"/> 
+	<h n="346" t="¡Feliz el día!" s="10"/> 
+	<h n="347" t="Con gozo canto al Señor" s="9"/> 
+	<h n="348" t="Dicha grande" s="10"/> 
+	<h n="349" t="Gran gozo hay en mi alma hoy" s="9"/> 
+	<h n="350" t="Andando en la luz de Dios" s="13"/> 
+	<h n="351" t="Yo tengo gozo" s="7"/> 
+	<h n="352" t="Gozaos, Cristo es Rey" s="9"/> 
+	<h n="353" t="Suenan melodías en mi ser" s="8"/> 
+	<h n="354" t="Voy caminando" s="6"/> 
+	<h n="355" t="Yo voy feliz" s="7"/> 
+	<h n="356" t="Gozo es conocer a Cristo" s="5"/> 
+	<h n="357" t="Jesús, tú eres mi alegría" s="8"/> 
+	<h n="358" t="En el seno de mi alma" s="12"/> 
+	<h n="359" t="Regocijaos siempre" s="3"/> 
+	<h n="360" t="En Jesucristo, mártir de paz" s="7"/> 
+	<h n="361" t="Percibe mi alma un son" s="9"/> 
+	<h n="362" t="Con sin igual amor" s="7"/> 
+	<h n="363" t="Hay un canto nuevo en mi ser" s="9"/> 
+	<h n="364" t="Jesús da paz" s="4"/> 
+	<h n="365" t="Elevemos al Señor" s="7"/> 
+	<h n="366" t="En Cristo hallo amigo" s="12"/> 
+	<h n="367" t="Gracias, Dios" s="2"/> 
+	<h n="368" t="Padre amado" s="8"/> 
+	<h n="369" t="Gratitud y alabanza" s="2"/> 
+	<h n="370" t="Por la excelsa majestad" s="9"/> 
+	<h n="371" t="Jesús te ama" s="7"/> 
+	<h n="372" t="¿Cómo agradecer?" s="8"/> 
+	<h n="373" t="Mi Redentor es Cristo" s="9"/> 
+	<h n="374" t="Dulce comunión" s="10"/> 
+	<h n="375" t="Sed puros y santos" s="7"/> 
+	<h n="376" t="Dulce oración" s="10"/> 
+	<h n="377" t="A los pies de Jesucristo" s="7"/> 
+	<h n="378" t="¡Oh, qué amigo nos es Cristo!" s="8"/> 
+	<h n="379" t="Habla, Señor, a mi alma" s="13"/> 
+	<h n="380" t="Ando con Cristo" s="13"/> 
+	<h n="381" t="De mañana veo su faz" s="2"/> 
+	<h n="382" t="A solas al huerto yo voy" s="13"/> 
+	<h n="383" t="Habla a tu Dios de mañana" s="4"/> 
+	<h n="384" t="El jardín de oración" s="17"/> 
+	<h n="385" t="Hablando con Jesús" s="3"/> 
+	<h n="386" t="Hay un lugar de paz" s="5"/> 
+	<h n="387" t="Aparte del mundo" s="9"/> 
+	<h n="388" t="Debo decir a Cristo" s="13"/> 
+	<h n="389" t="Conversar con Jesucristo" s="3"/> 
+	<h n="390" t="Soy yo, Señor" s="4"/> 
+	<h n="391" t="¿Le importará a Jesús?" s="9"/> 
+	<h n="392" t="Hay quien vela mis pisadas" s="10"/> 
+	<h n="393" t="Mi fe contempla a ti" s="7"/> 
+	<h n="394" t="¡Cuán firme cimiento!" s="10"/> 
+	<h n="395" t="¡Oh, cuán dulce es fiar en Cristo!" s="7"/> 
+	<h n="396" t="¡Oh qué Salvador!" s="15"/> 
+	<h n="397" t="Oh buen Señor, velada está" s="5"/> 
+	<h n="398" t="Cuando sopla airada la tempestad" s="8"/> 
+	<h n="399" t="En estos tiempos" s="10"/> 
+	<h n="400" t="Castillo fuerte es nuestro Dios" s="9"/> 
+	<h n="401" t="Eterna Roca es mi Jesús" s="7"/> 
+	<h n="402" t="¡Oh!, salvo en la Roca" s="13"/> 
+	<h n="403" t="Cuando en la lucha" s="8"/> 
+	<h n="404" t="A cualquiera parte" s="12"/> 
+	<h n="405" t="Sé quien es Jesús" s="5"/> 
+	<h n="406" t="Jesús es mi luz" s="12"/> 
+	<h n="407" t="Muy cerca de mi Redentor" s="7"/> 
+	<h n="408" t="Cristo me ayuda por él a vivir" s="12"/> 
+	<h n="409" t="Si mi débil fe flaqueare" s="9"/> 
+	<h n="410" t="Cuando te quiero" s="9"/> 
+	<h n="411" t="Bajo sus alas" s="10"/> 
+	<h n="412" t="Todas las promesas" s="13"/> 
+	<h n="413" t="Si la carga es pesada" s="7"/> 
+	<h n="414" t="¡Oh, buen Maestro, despierta!" s="16"/> 
+	<h n="415" t="Salvo en los tiernos brazos" s="10"/> 
+	<h n="416" t="¡Oh!, tenga yo la ardiente fe" s="9"/> 
+	<h n="417" t="Dame la fe de mi Jesús" s="9"/> 
+	<h n="418" t="Padre, yo vengo a ti" s="10"/> 
+	<h n="419" t="Por la justicia de Jesús" s="7"/> 
+	<h n="420" t="Nunca desmayes" s="9"/> 
+	<h n="421" t="Cariñoso Salvador" s="7"/> 
+	<h n="422" t="Nada puede ya faltarme" s="9"/> 
+	<h n="423" t="Pertenezco a mi Rey" s="13"/> 
+	<h n="424" t="¿Cómo podré estar triste?" s="13"/> 
+	<h n="425" t="Día en día" s="9"/> 
+	<h n="426" t="Tengo paz" s="10"/> 
+	<h n="427" t="Lleva todo tu pesar a Cristo" s="7"/> 
+	<h n="428" t="Su oveja soy" s="4"/> 
+	<h n="429" t="Él puede" s="5"/> 
+	<h n="430" t="Solo no estoy" s="7"/> 
+	<h n="431" t="A él mis problemas le doy" s="5"/> 
+	<h n="432" t="Como el ciervo" s="7"/> 
+	<h n="433" t="Conmigo marcha un ángel" s="9"/> 
+	<h n="434" t="Jesús es mi vida" s="9"/> 
+	<h n="435" t="Dios sabe, Dios oye, Dios ve" s="7"/> 
+	<h n="436" t="Él vive hoy" s="9"/> 
+	<h n="437" t="Tu presencia, Padre amado, da consuelo" s="2"/> 
+	<h n="438" t="Mira hacia Dios" s="10"/> 
+	<h n="439" t="¡Oh!, quién pudiera andar con Dios" s="5"/> 
+	<h n="440" t="Quiero, Jesús, contigo andar" s="6"/> 
+	<h n="441" t="Jesús, te necesito" s="7"/> 
+	<h n="442" t="¡Oh! ¡Maestro y Salvador!" s="6"/> 
+	<h n="443" t="Hay un lugar do quiero estar, cerca de ti" s="7"/> 
+	<h n="444" t="No me pases" s="9"/> 
+	<h n="445" t="Más de Jesús" s="9"/> 
+	<h n="446" t="Más cerca, oh Dios, de ti" s="9"/> 
+	<h n="447" t="Más santidad dame" s="7"/> 
+	<h n="448" t="Salvador, mi bien eterno" s="7"/> 
+	<h n="449" t="Cristo, mi piloto sé" s="7"/> 
+	<h n="450" t="¡Oh Jesús, Pastor divino!" s="9"/> 
+	<h n="451" t="Cerca, más cerca" s="9"/> 
+	<h n="452" t="Contigo quiero andar" s="7"/> 
+	<h n="453" t="Cómo ser cual Cristo" s="7"/> 
+	<h n="454" t="Yo quisiera andar con Cristo" s="11"/> 
+	<h n="455" t="Mi mano ten" s="7"/> 
+	<h n="456" t="Como la mujer de junto al pozo" s="13"/> 
+	<h n="457" t="More en mí la belleza del Salvador" s="3"/> 
+	<h n="458" t="Orad por mí" s="8"/> 
+	<h n="459" t="Háblame más de Cristo" s="9"/> 
+	<h n="460" t="Quiero estar cerca de Cristo" s="8"/> 
+	<h n="461" t="A tu lado anhelo estar" s="11"/> 
+	<h n="462" t="Dame a Cristo" s="5"/> 
+	<h n="463" t="Mi oración" s="4"/> 
+	<h n="464" t="Ven, inspíranos" s="7"/> 
+	<h n="465" t="Ven junto a mí" s="7"/> 
+	<h n="466" t="Guíame, ¡oh Salvador!" s="7"/> 
+	<h n="467" t="¡Siempre el Salvador conmigo!" s="12"/> 
+	<h n="468" t="Paso a paso Dios me guía" s="10"/> 
+	<h n="469" t="Jesús me guía" s="13"/> 
+	<h n="470" t="Guíame, Dios" s="3"/> 
+	<h n="471" t="Condúceme, Maestro" s="7"/> 
+	<h n="472" t="Jesús, mi guía es" s="5"/> 
+	<h n="473" t="Háblame, y hablaré" s="2"/> 
+	<h n="474" t="¿Qué me importan?" s="9"/> 
+	<h n="475" t="El camino es escabroso" s="13"/> 
+	<h n="476" t="¿Muy lejos el hogar está?" s="8"/> 
+	<h n="477" t="Los que aman al Señor" s="10"/> 
+	<h n="478" t="Sé fiel siempre, hermano" s="10"/> 
+	<h n="479" t="De la mano, Señor" s="5"/> 
+	<h n="480" t="Digno eres, oh Señor" s="10"/> 
+	<h n="481" t="Voy al cielo" s="8"/> 
+	<h n="482" t="Quiero cantar" s="8"/> 
+	<h n="483" t="Cuando al cielo lleguemos" s="7"/> 
+	<h n="484" t="Busca al Señor" s="7"/> 
+	<h n="485" t="Unidos en verdad" s="8"/> 
+	<h n="486" t="En los pasos de Jesús" s="5"/> 
+	<h n="487" t="Cristo, eres justo Rey" s="7"/> 
+	<h n="488" t="Al andar con Jesús" s="13"/> 
+	<h n="489" t="Solo anhelo, Cristo amado" s="7"/> 
+	<h n="490" t="Mejor que los sacrificios" s="10"/> 
+	<h n="491" t="Levántate, cristiano" s="7"/> 
+	<h n="492" t="¡Trabajad! ¡Trabajad!" s="10"/> 
+	<h n="493" t="Hoy quiero trabajar contigo" s="7"/> 
+	<h n="494" t="Cerca un alma agobiada está" s="15"/> 
+	<h n="495" t="Mi deber" s="8"/> 
+	<h n="496" t="Sus manos somos" s="5"/> 
+	<h n="497" t="Manos" s="9"/> 
+	<h n="498" t="Puedes demostrar con tus manos" s="6"/> 
+	<h n="499" t="Jesús anduvo por aquí" s="4"/> 
+	<h n="500" t="Hazme tu siervo" s="3"/> 
+	<h n="501" t="Mi vida al servicio de Dios" s="3"/> 
+	<h n="502" t="Brilla en el sitio donde estés" s="13"/> 
+	<h n="503" t="Oh Dios, que deseas la vida" s="7"/> 
+	<h n="504" t="Señor de todos" s="6"/> 
+	<h n="505" t="Hijo del reino" s="8"/> 
+	<h n="506" t="¡De pie, de pie, cristianos!" s="9"/> 
+	<h n="507" t="Tentado, no cedas" s="7"/> 
+	<h n="508" t="Contendamos siempre por nuestra fe" s="8"/> 
+	<h n="509" t="¡Firmes! ¡Fuertes!" s="7"/> 
+	<h n="510" t="¿Quién está por Cristo?" s="13"/> 
+	<h n="511" t="Marcharé en la divina luz" s="9"/> 
+	<h n="512" t="Nunca estéis desanimados" s="10"/> 
+	<h n="513" t="Honra al hombre de valor" s="7"/> 
+	<h n="514" t="¡Despertad, despertad, oh cristianos!" s="9"/> 
+	<h n="515" t="Despliegue el cristiano su santa bandera" s="9"/> 
+	<h n="516" t="¡Firmes y adelante!" s="13"/> 
+	<h n="517" t="De pie, oh grey de Dios" s="5"/> 
+	<h n="518" t="Jesús está buscando voluntarios hoy" s="17"/> 
+	<h n="519" t="Despierta, hermano, sin demorar" s="4"/> 
+	<h n="520" t="¡Adelante! manda el Señor" s="7"/> 
+	<h n="521" t="Al Cristo ved" s="10"/> 
+	<h n="522" t="Suenen las palabras" s="13"/> 
+	<h n="523" t="Los sabios dan su ciencia" s="7"/> 
+	<h n="524" t="Traían en silencio presentes al Señor" s="10"/> 
+	<h n="525" t="Con gratitud, llegamos" s="4"/> 
+	<h n="526" t="Oh, mi patria, te prometo hoy" s="7"/> 
+	<h n="527" t="Señor Jehová, omnipotente Dios" s="4"/> 
+	<h n="528" t="Por montañas, muy cansado" s="9"/> 
+	<h n="529" t="Iglesia de Cristo" s="7"/> 
+	<h n="530" t="Somos un pequeño pueblo muy feliz" s="5"/> 
+	<h n="531" t="La familia de Dios" s="5"/> 
+	<h n="532" t="Sagrado es el amor" s="5"/> 
+	<h n="533" t="Cuán bueno y agradable" s="3"/> 
+	<h n="534" t="En tu nombre comenzamos" s="7"/> 
+	<h n="535" t="Las faenas terminadas" s="7"/> 
+	<h n="536" t="En sombras de la tarde" s="7"/> 
+	<h n="537" t="Sábado santo" s="5"/> 
+	<h n="538" t="Hoy es día de reposo" s="7"/> 
+	<h n="539" t="¡Oh, día delicioso!" s="7"/> 
+	<h n="540" t="Ya asoma el sol brillante" s="7"/> 
+	<h n="541" t="Señor, reposamos" s="7"/> 
+	<h n="542" t="Amo tu sábado" s="5"/> 
+	<h n="543" t="No te olvides nunca del día del Señor" s="10"/> 
+	<h n="544" t="Hoy el sábado glorioso" s="4"/> 
+	<h n="545" t="Santo día" s="6"/> 
+	<h n="546" t="Santo sábado, bendito" s="7"/> 
+	<h n="547" t="Sábado es" s="4"/> 
+	<h n="548" t="Mi corazón se llena de alegría" s="6"/> 
+	<h n="549" t="Ya el fin se acerca" s="9"/> 
+	<h n="550" t="Día santo del Señor" s="7"/> 
+	<h n="551" t="Embajador soy de mi Rey" s="10"/> 
+	<h n="552" t="¡Oh!, cuánto necesita" s="10"/> 
+	<h n="553" t="¿Os pusisteis a arar?" s="9"/> 
+	<h n="554" t="Con Cristo avanza hoy" s="7"/> 
+	<h n="555" t="Hoy gozoso medito" s="11"/> 
+	<h n="556" t="Yo quiero siempre brillar" s="3"/> 
+	<h n="557" t="¿Qué estás haciendo por Cristo?" s="10"/> 
+	<h n="558" t="Ama a tus prójimos" s="11"/> 
+	<h n="559" t="No te dé temor" s="9"/> 
+	<h n="560" t="Cristo está buscando obreros" s="9"/> 
+	<h n="561" t="Oigo del Señor la voz llamando" s="9"/> 
+	<h n="562" t="Esparcid la luz de Cristo" s="7"/> 
+	<h n="563" t="Escuchad, Jesús nos dice" s="7"/> 
+	<h n="564" t="Pronto la noche viene" s="9"/> 
+	<h n="565" t="¡Ve, ve oh Sión!" s="11"/> 
+	<h n="566" t="Centinelas del Maestro" s="7"/> 
+	<h n="567" t="Si en valles de peligros" s="21"/> 
+	<h n="568" t="Hay lugar en la amplia viña" s="13"/> 
+	<h n="569" t="Id y predicad el evangelio" s="16"/> 
+	<h n="570" t="Voluntario del Señor" s="10"/> 
+	<h n="571" t="La historia de Cristo contemos" s="9"/> 
+	<h n="572" t="Pescadores de hombres" s="7"/> 
+	<h n="573" t="Te envío a ti" s="6"/> 
+	<h n="574" t="Testimonio" s="7"/> 
+	<h n="575" t="Tocad trompeta ya" s="9"/> 
+	<h n="576" t="Proclamo hoy que soy cristiano" s="7"/> 
+	<h n="577" t="Yo quiero trabajar" s="9"/> 
+	<h n="578" t="El pueblo que conoce a su Dios" s="7"/> 
+	<h n="579" t="La fuente veo" s="9"/> 
+	<h n="580" t="Las aguas del bautismo" s="7"/> 
+	<h n="581" t="El pan de vida soy" s="6"/> 
+	<h n="582" t="Hoy venimos cual hermanos" s="5"/> 
+	<h n="583" t="La Cena de la Comunión" s="5"/> 
+	<h n="584" t="Amémonos, hermanos" s="7"/> 
+	<h n="585" t="De rodillas partimos hoy el pan" s="7"/> 
+	<h n="586" t="En memoria de mí" s="6"/> 
+	<h n="587" t="Te dedicamos, oh Señor" s="4"/> 
+	<h n="588" t="Ven, alma que lloras" s="7"/> 
+	<h n="589" t="Perfecto amor" s="7"/> 
+	<h n="590" t="Guía a ti, Señor" s="12"/> 
+	<h n="591" t="Todo es bello en el hogar" s="13"/> 
+	<h n="592" t="Si Dios está, ¡feliz hogar!" s="4"/> 
+	<h n="593" t="Hogar de mis recuerdos" s="13"/> 
+	<h n="594" t="Señor, gracias por mi hogar" s="4"/> 
+	<h n="595" t="Feliz hogar" s="6"/> 
+	<h n="596" t="Edificamos familias" s="9"/> 
+	<h n="597" t="Oración por un niño" s="5"/> 
+	<h n="598" t="Cristo, yo te seguiré" s="7"/> 
+	<h n="599" t="En este bello día" s="9"/> 
+	<h n="600" t="Cuando venga Jesucristo" s="9"/> 
+	<h n="601" t="Cuando leo en la Biblia" s="9"/> 
+	<h n="602" t="Es el amor divino" s="10"/> 
+	<h n="603" t="Yo temprano busco a Cristo" s="7"/> 
+	<h n="604" t="Bellas las manitas son" s="9"/> 
+	<h n="605" t="Jesús tiene tiempo" s="5"/> 
+	<h n="606" t="Llama Jesús, el Buen Pastor" s="7"/> 
+	<h n="607" t="Nítido rayo por Cristo" s="9"/> 
+	<h n="608" t="Corazones siempre alegres" s="9"/> 
+	<h n="609" t="¡Oh jóvenes, venid!" s="17"/> 
+	<h n="610" t="Escuchamos tu llamada" s="13"/> 
+	<h n="611" t="Oh, juventud del Rey" s="3"/> 
+	<h n="612" t="Jesús te necesita hoy" s="9"/> 
+	<h n="613" t="Hoy nos toca trabajar" s="13"/> 
+	<h n="614" t="Amenes" s=""/> 
+</himnos>

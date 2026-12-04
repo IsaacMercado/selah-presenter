@@ -1,0 +1,428 @@
+"""Diálogos para seleccionar, descargar e importar versiones de la Biblia."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
+from pathlib import Path
+
+import wx
+
+from ..bible import BibleManager, BibleVersion
+from ..mybible_registry import (
+    CatalogBible,
+    Registry,
+    download_catalog_bible,
+    fetch_registry,
+)
+
+
+class BibleManagerDialog(wx.Dialog):
+    def __init__(
+        self,
+        parent: wx.Window,
+        manager: BibleManager,
+        on_change: Callable[[], None] | None = None,
+    ) -> None:
+        super().__init__(
+            parent,
+            title="Gestionar biblias",
+            size=(860, 520),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        self.manager = manager
+        self.on_change = on_change
+        self.versions: list[BibleVersion] = []
+        self._build_ui()
+        self._refresh()
+        self.CentreOnParent()
+
+    def _build_ui(self) -> None:
+        root = wx.BoxSizer(wx.VERTICAL)
+
+        self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
+        for index, (label, width) in enumerate(
+            [
+                ("Versión", 360),
+                ("Abrev.", 110),
+                ("Idioma", 80),
+                ("Libros", 70),
+                ("Fuente", 100),
+            ]
+        ):
+            self.list.InsertColumn(index, label, width=width)
+        self.list.Bind(wx.EVT_LIST_ITEM_SELECTED, self._on_selection)
+        self.list.Bind(wx.EVT_LIST_ITEM_DESELECTED, self._on_selection)
+        root.Add(self.list, 1, wx.EXPAND | wx.ALL, 10)
+
+        buttons = wx.BoxSizer(wx.HORIZONTAL)
+        self.use_btn = wx.Button(self, label="Usar seleccionada")
+        self.use_btn.Bind(wx.EVT_BUTTON, self._use_selected)
+        self.download_btn = wx.Button(self, label="Descargar…")
+        self.download_btn.Bind(wx.EVT_BUTTON, self._download)
+        self.import_btn = wx.Button(self, label="Importar archivo…")
+        self.import_btn.Bind(wx.EVT_BUTTON, self._import_file)
+        self.delete_btn = wx.Button(self, label="Eliminar")
+        self.delete_btn.Bind(wx.EVT_BUTTON, self._delete)
+        close_btn = wx.Button(self, label="Cerrar")
+        close_btn.Bind(wx.EVT_BUTTON, lambda _event: self.EndModal(wx.ID_OK))
+        for button in (
+            self.use_btn,
+            self.download_btn,
+            self.import_btn,
+            self.delete_btn,
+            close_btn,
+        ):
+            buttons.Add(button, 0, wx.RIGHT, 6)
+        root.Add(buttons, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+
+        self.status = wx.StaticText(self, label="")
+        root.Add(self.status, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+
+        self.SetSizer(root)
+        self.Bind(wx.EVT_CLOSE, lambda _event: self.EndModal(wx.ID_OK))
+
+    def _refresh(self) -> None:
+        self.versions = self.manager.versions
+        self.list.DeleteAllItems()
+        for index, version in enumerate(self.versions):
+            self.list.InsertItem(index, version.meta.name)
+            self.list.SetItem(index, 1, version.meta.abbreviation)
+            self.list.SetItem(index, 2, version.meta.language or "—")
+            self.list.SetItem(index, 3, str(version.meta.book_count))
+            self.list.SetItem(index, 4, version.meta.source)
+
+        selected_id = self.manager.selected_id()
+        selected_index = next(
+            (
+                index
+                for index, version in enumerate(self.versions)
+                if version.meta.id == selected_id
+            ),
+            0,
+        )
+        if self.versions:
+            self.list.Select(selected_index)
+            self.list.Focus(selected_index)
+            self.list.SetItemState(
+                selected_index,
+                wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED,
+                wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED,
+            )
+        self._update_buttons()
+
+    def _selected_version(self) -> BibleVersion | None:
+        index = self.list.GetFirstSelected()
+        if index == wx.NOT_FOUND or index >= len(self.versions):
+            return None
+        return self.versions[index]
+
+    def _on_selection(self, _event: wx.ListEvent) -> None:
+        self._update_buttons()
+
+    def _update_buttons(self) -> None:
+        version = self._selected_version()
+        self.use_btn.Enable(version is not None)
+        self.delete_btn.Enable(version is not None and version.meta.source == "MyBible")
+
+    def _use_selected(self, _event: wx.CommandEvent) -> None:
+        version = self._selected_version()
+        if version is None:
+            return
+        self.manager.select(version.meta.id)
+        self.status.SetLabel(f"Versión seleccionada: {version.meta.name}")
+        self._refresh()
+        self._notify()
+
+    def _download(self, _event: wx.CommandEvent) -> None:
+        dialog = BibleCatalogDialog(self, self.manager, on_installed=self._installed)
+        try:
+            dialog.ShowModal()
+        finally:
+            dialog.Destroy()
+
+    def _installed(self) -> None:
+        self.manager.refresh()
+        self._refresh()
+        self._notify()
+
+    def _import_file(self, _event: wx.CommandEvent) -> None:
+        dialog = wx.FileDialog(
+            self,
+            "Importar módulo MyBible",
+            wildcard=(
+                "Módulos MyBible (*.SQLite3;*.sqlite3)|*.SQLite3;*.sqlite3"
+                "|Todos los archivos (*.*)|*.*"
+            ),
+            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST,
+        )
+        try:
+            if dialog.ShowModal() != wx.ID_OK:
+                return
+            path = dialog.GetPath()
+        finally:
+            dialog.Destroy()
+
+        try:
+            version = self.manager.install_file(Path(path))
+        except Exception as exc:  # noqa: BLE001 - archivo inválido
+            wx.MessageBox(
+                f"No se pudo importar el módulo:\n{exc}",
+                "Gestionar biblias",
+                wx.OK | wx.ICON_ERROR,
+                self,
+            )
+            return
+
+        self.manager.select(version.meta.id)
+        self.manager.refresh()
+        self._refresh()
+        self._notify()
+        self.status.SetLabel(f"Instalada: {version.meta.name}")
+
+    def _delete(self, _event: wx.CommandEvent) -> None:
+        version = self._selected_version()
+        if version is None:
+            return
+        if version.meta.source != "MyBible":
+            wx.MessageBox(
+                "La versión JSON local no se puede eliminar desde aquí.",
+                "Gestionar biblias",
+                wx.OK | wx.ICON_INFORMATION,
+                self,
+            )
+            return
+        if (
+            wx.MessageBox(
+                f"¿Eliminar la versión «{version.meta.name}»?",
+                "Gestionar biblias",
+                wx.YES_NO | wx.ICON_QUESTION,
+                self,
+            )
+            != wx.YES
+        ):
+            return
+        if self.manager.remove(version.meta.id):
+            self.status.SetLabel(f"Eliminada: {version.meta.name}")
+            self._refresh()
+            self._notify()
+
+    def _notify(self) -> None:
+        if self.on_change is not None:
+            self.on_change()
+
+
+class BibleCatalogDialog(wx.Dialog):
+    def __init__(
+        self,
+        parent: wx.Window,
+        manager: BibleManager,
+        on_installed: Callable[[], None] | None = None,
+    ) -> None:
+        super().__init__(
+            parent,
+            title="Catálogo de Biblias MyBible",
+            size=(900, 620),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        self.manager = manager
+        self.on_installed = on_installed
+        self.registry: Registry | None = None
+        self.bibles: list[CatalogBible] = []
+        self.visible: list[CatalogBible] = []
+        self._busy = False
+        self._timer = wx.Timer(self)
+        self._build_ui()
+        self.Bind(wx.EVT_TIMER, self._on_timer, self._timer)
+        self.Bind(wx.EVT_CLOSE, lambda _event: self.EndModal(wx.ID_OK))
+        self.CentreOnParent()
+        self._load_catalog()
+
+    def _build_ui(self) -> None:
+        root = wx.BoxSizer(wx.VERTICAL)
+
+        search_row = wx.BoxSizer(wx.HORIZONTAL)
+        self.search = wx.TextCtrl(self)
+        self.search.SetHint("Filtrar por nombre o abreviatura…")
+        self.search.Bind(wx.EVT_TEXT, self._on_search)
+        self.refresh_btn = wx.Button(self, label="Actualizar catálogo")
+        self.refresh_btn.Bind(wx.EVT_BUTTON, lambda _event: self._load_catalog())
+        search_row.Add(self.search, 1, wx.ALIGN_CENTER_VERTICAL)
+        search_row.Add(self.refresh_btn, 0, wx.LEFT, 8)
+        root.Add(search_row, 0, wx.EXPAND | wx.ALL, 10)
+
+        self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
+        for index, (label, width) in enumerate(
+            [("Abrev.", 110), ("Versión", 620), ("Tamaño", 90)]
+        ):
+            self.list.InsertColumn(index, label, width=width)
+        self.list.Bind(wx.EVT_LIST_ITEM_SELECTED, self._on_selection)
+        self.list.Bind(wx.EVT_LIST_ITEM_DESELECTED, self._on_selection)
+        self.list.Bind(wx.EVT_LIST_ITEM_ACTIVATED, lambda _event: self._download())
+        root.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 10)
+
+        self.gauge = wx.Gauge(self, range=100, style=wx.GA_HORIZONTAL)
+        self.gauge.Hide()
+        root.Add(self.gauge, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
+
+        self.status = wx.StaticText(self, label="")
+        root.Add(self.status, 0, wx.ALL, 10)
+
+        buttons = wx.BoxSizer(wx.HORIZONTAL)
+        self.download_btn = wx.Button(self, label="Descargar seleccionada")
+        self.download_btn.Bind(wx.EVT_BUTTON, lambda _event: self._download())
+        close_btn = wx.Button(self, label="Cerrar")
+        close_btn.Bind(wx.EVT_BUTTON, lambda _event: self.EndModal(wx.ID_OK))
+        buttons.Add(self.download_btn, 0, wx.RIGHT, 6)
+        buttons.Add(close_btn, 0)
+        root.Add(buttons, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+
+        self.SetSizer(root)
+
+    def _set_busy(self, busy: bool, label: str = "") -> None:
+        self._busy = busy
+        self.search.Enable(not busy)
+        self.refresh_btn.Enable(not busy)
+        self.list.Enable(not busy)
+        self.download_btn.Enable(not busy and bool(self.visible))
+        if busy:
+            self.gauge.Show()
+            self.gauge.Pulse()
+            self._timer.Start(100)
+        else:
+            self._timer.Stop()
+            self.gauge.Hide()
+        if label:
+            self.status.SetLabel(label)
+        self.Layout()
+
+    def _load_catalog(self) -> None:
+        if self._busy:
+            return
+        self.registry = None
+        self.bibles = []
+        self.visible = []
+        self.list.DeleteAllItems()
+        self._set_busy(True, "Descargando catálogo MyBible…")
+        threading.Thread(target=self._catalog_worker, daemon=True).start()
+
+    def _catalog_worker(self) -> None:
+        try:
+            registry = fetch_registry()
+            error = None
+        except Exception as exc:  # noqa: BLE001 - red/registro
+            registry = None
+            error = str(exc)
+        wx.CallAfter(self._catalog_ready, registry, error)
+
+    def _alive(self) -> bool:
+        try:
+            return not self.IsBeingDeleted()
+        except RuntimeError:
+            return False
+
+    def _catalog_ready(self, registry: Registry | None, error: str | None) -> None:
+        if not self._alive():
+            return
+        self._set_busy(False)
+        if error is not None:
+            self.status.SetLabel(
+                "No se pudo descargar el catálogo. Revisa la conexión."
+            )
+            return
+
+        self.registry = registry
+        self.bibles = list(registry.bibles) if registry else []
+        self._populate()
+        self.status.SetLabel(f"{len(self.bibles)} biblias en español disponibles")
+
+    def _on_search(self, _event: wx.CommandEvent) -> None:
+        self._populate()
+
+    def _populate(self) -> None:
+        query = self.search.GetValue().strip().casefold()
+        self.visible = [
+            bible
+            for bible in self.bibles
+            if not query
+            or query in bible.abbreviation.casefold()
+            or query in bible.description.casefold()
+        ]
+        self.list.DeleteAllItems()
+        for index, bible in enumerate(self.visible):
+            self.list.InsertItem(index, bible.abbreviation)
+            self.list.SetItem(index, 1, bible.description)
+            self.list.SetItem(index, 2, bible.size)
+        if self.visible:
+            self.list.Select(0)
+            self.list.Focus(0)
+            self.list.SetItemState(
+                0,
+                wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED,
+                wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED,
+            )
+        self._update_download_button()
+
+    def _on_selection(self, _event: wx.ListEvent) -> None:
+        self._update_download_button()
+
+    def _update_download_button(self) -> None:
+        self.download_btn.Enable(not self._busy and bool(self._selected()))
+
+    def _selected(self) -> CatalogBible | None:
+        index = self.list.GetFirstSelected()
+        if index == wx.NOT_FOUND or index >= len(self.visible):
+            return None
+        return self.visible[index]
+
+    def _download(self) -> None:
+        bible = self._selected()
+        if bible is None or self._busy:
+            return
+        if (
+            wx.MessageBox(
+                f"¿Descargar «{bible.description}» ({bible.size})?",
+                "Catálogo MyBible",
+                wx.YES_NO | wx.ICON_QUESTION,
+                self,
+            )
+            != wx.YES
+        ):
+            return
+
+        self._set_busy(True, f"Descargando {bible.abbreviation}…")
+        threading.Thread(
+            target=self._download_worker, args=(bible,), daemon=True
+        ).start()
+
+    def _download_worker(self, bible: CatalogBible) -> None:
+        try:
+            path = download_catalog_bible(bible, self.manager.bibles_dir)
+            error = None
+        except Exception as exc:  # noqa: BLE001 - red/paquete
+            path = None
+            error = str(exc)
+        wx.CallAfter(self._download_done, bible, path, error)
+
+    def _download_done(self, bible, path, error) -> None:
+        if not self._alive():
+            return
+        self._set_busy(False)
+        if error is not None:
+            self.status.SetLabel(f"No se pudo descargar: {error.splitlines()[0]}")
+            wx.MessageBox(
+                f"No se pudo descargar «{bible.description}»:\n{error}",
+                "Catálogo MyBible",
+                wx.OK | wx.ICON_ERROR,
+                self,
+            )
+            return
+
+        self.manager.refresh()
+        self.manager.select(path.stem)
+        self.status.SetLabel(f"Instalada: {bible.description}")
+        if self.on_installed is not None:
+            self.on_installed()
+
+    def _on_timer(self, _event: wx.TimerEvent) -> None:
+        self.gauge.Pulse()

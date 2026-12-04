@@ -1,0 +1,34 @@
+[project]
+name = "selah-presenter"
+version = "0.1.0"
+description = "Himnario, citas y videos para iglesia con wxPython y mpv"
+readme = "README.md"
+authors = [
+    { name = "IsaacMercado", email = "mercadoluis095@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "python-mpv>=1.0.8",
+    "wxpython==4.3.2",
+    "yt-dlp",
+]
+
+[project.scripts]
+selah-presenter = "selah_presenter:main"
+
+[build-system]
+requires = ["uv_build>=0.12.18,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "attrdict3>=2.0.2",
+    "cython==3.3.1",
+    "moderngl>=5.13.0",
+    "numpy==2.5.4",
+    "opencv-python>=5.1.0.95",
+    "ruff>=0.17.5",
+    "setuptools==84.2.1",
+    "six>=1.17.0",
+    "wheel>=0.48.0",
+]

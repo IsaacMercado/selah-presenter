@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Wrapper around Homebrew's wx-config for building wxPython on Fedora Atomic.
+#
+# Homebrew installs GTK/GL headers outside the compiler's default search path,
+# and wx-config does not report them. This wrapper forwards to the real
+# wx-config and appends the Homebrew include/lib paths it is missing.
+#
+# Usage: point WX_CONFIG at this script.
+#   WX_CONFIG=.../scripts/wx-config-brew WXPYTHON_BUILD_ARGS=--use_syswx uv sync
+set -euo pipefail
+
+real="${WX_CONFIG_REAL:-/home/linuxbrew/.linuxbrew/opt/wxwidgets/bin/wx-config}"
+prefix="$("$real" --prefix)"
+
+out="$("$real" "$@")"
+
+want_cflags=0
+want_libs=0
+for arg in "$@"; do
+    case "$arg" in
+        --cflags* | --cxxflags*) want_cflags=1 ;;
+        --libs* | --link) want_libs=1 ;;
+        *) ;;
+    esac
+done
+
+extra=()
+if [ "$want_cflags" -eq 1 ]; then
+    extra+=("-I${prefix}/include")
+fi
+if [ "$want_libs" -eq 1 ]; then
+    extra+=("-L${prefix}/lib" "-Wl,-rpath,${prefix}/lib")
+fi
+
+printf '%s' "$out"
+[ "${#extra[@]}" -gt 0 ] && printf ' %s' "${extra[@]}"
+printf '\n'
