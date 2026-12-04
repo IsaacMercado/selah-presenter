@@ -493,10 +493,12 @@ class BibleCatalogDialog(wx.Dialog):
         wx.CallAfter(self._download_done, bible, path, error)
 
     def _download_done(self, bible, path, error) -> None:
+        # El manager pudo cerrarse antes de reemplazar un módulo; siempre se
+        # reabre aunque el diálogo ya no exista.
+        self.manager.refresh()
         if not self._alive():
             return
         self._set_busy(False)
-        self.manager.refresh()
         if error is not None:
             self.status.SetLabel(f"No se pudo descargar: {error.splitlines()[0]}")
             wx.MessageBox(
