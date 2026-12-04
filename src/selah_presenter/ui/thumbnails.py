@@ -216,9 +216,9 @@ class ThumbnailCache:
         for callback in callbacks:
             try:
                 callback(bitmap)
-            except RuntimeError:
+            except Exception:  # noqa: BLE001 - una fila no debe bloquear las demás
                 # La fila pudo destruirse mientras la imagen estaba en vuelo.
-                continue
+                logger.debug("Callback de miniatura descartado", exc_info=True)
 
     def _prune_disk(self) -> None:
         with contextlib.suppress(OSError):

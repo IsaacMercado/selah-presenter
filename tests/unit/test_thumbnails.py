@@ -70,6 +70,19 @@ class ThumbnailCacheTest(unittest.TestCase):
         self.assertEqual(deliveries[0], [f"imagen:{source}".encode()])
         self.assertEqual(deliveries[1], [f"imagen:{source}".encode()])
 
+    def test_one_failed_callback_does_not_block_others(self) -> None:
+        source = "https://example.com/thumb.jpg"
+        delivered: list[bytes | None] = []
+
+        def broken(_bitmap: bytes | None) -> None:
+            raise RuntimeError("fila destruida")
+
+        self.cache.request(source, broken)
+        self.cache.request(source, delivered.append)
+        with self.assertLogs("selah_presenter.ui.thumbnails", level="DEBUG"):
+            self.tasks.complete_next()
+        self.assertEqual(delivered, [f"imagen:{source}".encode()])
+
     def test_failure_can_be_retried(self) -> None:
         source = "https://example.com/thumb.jpg"
         failures: list[bytes | None] = []
