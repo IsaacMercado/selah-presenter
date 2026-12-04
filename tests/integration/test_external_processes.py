@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from selah_presenter.backgrounds.encode import write_png
+from selah_presenter.backgrounds.encode import VideoWriter, write_png
 
 
 class FFmpegIntegrationTest(unittest.TestCase):
@@ -22,6 +22,45 @@ class FFmpegIntegrationTest(unittest.TestCase):
             write_png(output, bytes([32, 64, 128]) * (16 * 16), 16, 16)
             self.assertTrue(output.exists())
             self.assertTrue(output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
+    def test_video_writer_publishes_atomically(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "video.mp4"
+            frame = bytes([32, 64, 128]) * (32 * 18)
+            with VideoWriter(
+                output,
+                32,
+                18,
+                5,
+                x264_preset="ultrafast",
+                timeout=30,
+            ) as writer:
+                writer.write(frame)
+                writer.write(frame)
+            self.assertTrue(output.exists())
+            self.assertGreater(output.stat().st_size, 0)
+            self.assertEqual(list(Path(directory).glob(".*.tmp.mp4")), [])
+
+    def test_cancelled_encoding_preserves_previous_file(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "video.mp4"
+            output.write_bytes(b"anterior")
+            frame = bytes([32, 64, 128]) * (32 * 18)
+            with (
+                self.assertRaises(RuntimeError),
+                VideoWriter(
+                    output,
+                    32,
+                    18,
+                    5,
+                    x264_preset="ultrafast",
+                    timeout=30,
+                ) as writer,
+            ):
+                writer.write(frame)
+                raise RuntimeError("cancelar")
+            self.assertEqual(output.read_bytes(), b"anterior")
+            self.assertEqual(list(Path(directory).glob(".*.tmp.mp4")), [])
 
 
 class MPVIntegrationTest(unittest.TestCase):

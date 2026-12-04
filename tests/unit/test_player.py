@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes.util
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -91,6 +92,21 @@ class PlayerAdapterTest(unittest.TestCase):
             self.assertTrue(video.paused)
         finally:
             video.close()
+
+    def test_ctypes_find_library_is_restored(self) -> None:
+        self.assertIs(
+            ctypes.util.find_library,
+            player_module._ORIGINAL_FIND_LIBRARY,
+        )
+
+    def test_brew_lookup_has_timeout(self) -> None:
+        import subprocess
+
+        with patch(
+            "selah_presenter.player.subprocess.run",
+            side_effect=subprocess.TimeoutExpired("brew", 5),
+        ):
+            self.assertIsNone(player_module._brew_prefix())
 
 
 if __name__ == "__main__":

@@ -86,17 +86,21 @@ def resolve_colors(
 ) -> tuple[tuple[float, float, float], ...]:
     """Devuelve los cuatro colores de la paleta, o los de ``colors`` si se pasan.
 
-    ``colors`` es una lista separada por comas de 1 a 4 colores; los faltantes se
-    repiten con variaciones de brillo para no romper los shaders.
+    ``colors`` es una lista separada por comas de 1 a 4 colores. Los faltantes
+    alternan los colores dados y se oscurecen progresivamente.
     """
     if colors:
         parsed = [hex_to_rgb(part) for part in colors.split(",") if part.strip()]
         if not parsed:
             raise ValueError("--colors no contiene colores válidos")
+        provided = tuple(parsed)
+        factors = (0.70, 0.55, 0.40)
+        missing = 0
         while len(parsed) < 4:
-            base = parsed[len(parsed) % len(parsed)]
-            factor = 0.55 + 0.15 * len(parsed)
-            parsed.append(tuple(min(1.0, channel * factor) for channel in base))
+            base = provided[missing % len(provided)]
+            factor = factors[missing]
+            parsed.append(tuple(channel * factor for channel in base))
+            missing += 1
         return tuple(parsed[:4])  # type: ignore[return-value]
 
     try:

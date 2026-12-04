@@ -8,17 +8,48 @@ python -m selah_presenter.backgrounds generate aurora --palette dusk
 from __future__ import annotations
 
 import argparse
+import hashlib
+import math
 import sys
 from pathlib import Path
 
-from .encode import VideoWriter, write_png
+from .encode import DEFAULT_ENCODE_TIMEOUT, VideoWriter, write_png
 from .palettes import DEFAULT_PALETTE, PALETTES, resolve_colors
-from .renderer import GLRenderer, RenderSettings
+from .renderer import GLRenderer, MAX_DIMENSION, RenderSettings
 from .scenes import DEFAULT_SCENE, SCENES, Scene, get_scene
 
 DEFAULT_SIZE = "1920x1080"
 DEFAULT_DURATION = 12.0
 DEFAULT_FPS = 30
+MAX_DURATION = 600.0
+MAX_FPS = 240
+MAX_FRAMES = 200_000
+X264_PRESETS = (
+    "ultrafast",
+    "superfast",
+    "veryfast",
+    "faster",
+    "fast",
+    "medium",
+    "slow",
+    "slower",
+    "veryslow",
+    "placebo",
+)
+
+
+def _finite_float(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"no es un número: {value!r}") from exc
+    if not math.isfinite(number):
+        raise argparse.ArgumentTypeError("el número debe ser finito")
+    return number
+
+
+def _slug_number(value: float) -> str:
+    return f"{value:g}".replace(".", "p").replace("-", "m")
 
 
 def _parse_size(value: str) -> tuple[int, int]:
@@ -31,16 +62,15 @@ def _parse_size(value: str) -> tuple[int, int]:
         raise argparse.ArgumentTypeError("ancho y alto deben ser enteros") from exc
     if width <= 0 or height <= 0:
         raise argparse.ArgumentTypeError("ancho y alto deben ser positivos")
+    if width > MAX_DIMENSION or height > MAX_DIMENSION:
+        raise argparse.ArgumentTypeError(
+            f"ancho y alto no pueden superar {MAX_DIMENSION}"
+        )
     return width, height
 
 
 def _parse_phase(value: str) -> float:
-    try:
-        phase = float(value)
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError(
-            "la fase debe ser un número entre 0 y 1"
-        ) from exc
+    phase = _finite_float(value)
     if not 0.0 <= phase <= 1.0:
         raise argparse.ArgumentTypeError("la fase debe estar entre 0 y 1")
     return phase
@@ -65,15 +95,24 @@ def _add_render_arguments(parser: argparse.ArgumentParser) -> None:
         help="colores propios separados por comas (#rrggbb,...), reemplaza --palette",
     )
     parser.add_argument(
-        "--seed", type=float, default=0.0, help="semilla de la variación"
+        "--seed", type=_finite_float, default=0.0, help="semilla de la variación"
     )
-    parser.add_argument("--zoom", type=float, default=1.0, help="zoom del encuadre")
+    parser.add_argument(
+        "--zoom", type=_finite_float, default=1.0, help="zoom del encuadre"
+    )
     parser.add_argument("--detail", type=int, default=None, help="octavas de ruido")
     parser.add_argument(
-        "--safe", type=float, default=None, help="oscurecido del centro (0-1)"
+        "--safe", type=_finite_float, default=None, help="oscurecido del centro (0-1)"
     )
-    parser.add_argument("--vignette", type=float, default=None, help="viñeta (0-1)")
-    parser.add_argument("--grain", type=float, default=None, help="grano (0-1)")
+    parser.add_argument(
+        "--vignette", type=_finite_float, default=None, help="viñeta (0-1)"
+    )
+    parser.add_argument("--grain", type=_finite_float, default=None, help="grano (0-1)")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="reemplaza un archivo de salida existente",
+    )
 
 
 def _settings_from_args(args: argparse.Namespace, scene: Scene) -> RenderSettings:
@@ -107,22 +146,40 @@ def _settings_from_args(args: argparse.Namespace, scene: Scene) -> RenderSetting
     return settings
 
 
-def _default_output(scene: Scene, args: argparse.Namespace) -> Path:
-    palette = "custom" if args.colors else args.palette
-    seed = f"{args.seed:g}".replace(".", "p").replace("-", "m")
-    return Path("data/backgrounds") / f"{scene.key}-{palette}-s{seed}.mp4"
+def _default_output(scene: Scene, args: argparse.Namespace, suffix: str) -> Path:
+    if args.colors:
+        digest = hashlib.sha1(args.colors.encode("utf-8")).hexdigest()[:8]
+        palette = f"custom-{digest}"
+    else:
+        palette = args.palette
+    width, height = args.size
+    parts = [
+        scene.key,
+        palette,
+        f"s{_slug_number(args.seed)}",
+        f"{width}x{height}",
+    ]
+    if suffix == ".png":
+        parts.append(f"p{_slug_number(args.phase)}")
+    else:
+        parts.extend((f"{args.fps}fps", f"{_slug_number(args.duration)}s"))
+    return Path("data/backgrounds") / f"{'-'.join(parts)}{suffix}"
 
 
 def _resolve_output(args: argparse.Namespace, scene: Scene, suffix: str) -> Path:
     if args.out is None:
-        default = _default_output(scene, args)
-        return default if suffix == ".mp4" else default.with_suffix(suffix)
+        return _default_output(scene, args, suffix)
 
     out = Path(args.out)
     # Sin extensión (o con "/" final) se interpreta como carpeta de destino.
     if out.is_dir() or not out.suffix:
-        return out / _default_output(scene, args).with_suffix(suffix).name
+        return out / _default_output(scene, args, suffix).name
     return out
+
+
+def _ensure_output_available(output: Path, args: argparse.Namespace) -> None:
+    if output.exists() and not args.force:
+        raise SystemExit(f"error: {output} ya existe; usa --force para reemplazarlo")
 
 
 def _print_scene_table() -> None:
@@ -154,6 +211,7 @@ def _command_still(args: argparse.Namespace) -> int:
         raise SystemExit(f"error: {exc}") from exc
     settings = _settings_from_args(args, scene)
     output = _resolve_output(args, scene, ".png")
+    _ensure_output_available(output, args)
 
     with GLRenderer(scene, settings) as renderer:
         frame = renderer.render(args.phase)
@@ -169,13 +227,28 @@ def _command_generate(args: argparse.Namespace) -> int:
         raise SystemExit(f"error: {exc}") from exc
     settings = _settings_from_args(args, scene)
     output = _resolve_output(args, scene, ".mp4")
+    _ensure_output_available(output, args)
 
-    if args.fps <= 0:
-        raise SystemExit("error: --fps debe ser positivo")
-    if args.duration <= 0:
-        raise SystemExit("error: --duration debe ser positivo")
+    if not 1 <= args.fps <= MAX_FPS:
+        raise SystemExit(f"error: --fps debe estar entre 1 y {MAX_FPS}")
+    if not math.isfinite(args.duration) or not 0 < args.duration <= MAX_DURATION:
+        raise SystemExit(
+            f"error: --duration debe estar entre 0 y {MAX_DURATION:g} segundos"
+        )
+    if not 0 <= args.crf <= 51:
+        raise SystemExit("error: --crf debe estar entre 0 y 51")
+    if args.x264_preset not in X264_PRESETS:
+        raise SystemExit(
+            "error: --x264-preset debe ser uno de: " + ", ".join(X264_PRESETS)
+        )
+    if not math.isfinite(args.encode_timeout) or args.encode_timeout <= 0:
+        raise SystemExit("error: --encode-timeout debe ser positivo y finito")
 
     total = max(2, round(args.duration * args.fps))
+    if total > MAX_FRAMES:
+        raise SystemExit(
+            f"error: la salida tendría {total} frames; el máximo es {MAX_FRAMES}"
+        )
     check_loop = not args.no_loop_check
     diffs: list[float] = []
     first_sample = None
@@ -203,6 +276,7 @@ def _command_generate(args: argparse.Namespace) -> int:
             args.fps,
             crf=args.crf,
             x264_preset=args.x264_preset,
+            timeout=args.encode_timeout,
         ) as writer,
     ):
         for index in range(total):
@@ -280,7 +354,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--out", "-o", default=None, help="archivo MP4 de salida"
     )
     generate_parser.add_argument(
-        "--duration", "-d", type=float, default=DEFAULT_DURATION, help="segundos (12)"
+        "--duration",
+        "-d",
+        type=_finite_float,
+        default=DEFAULT_DURATION,
+        help="segundos (12)",
     )
     generate_parser.add_argument(
         "--fps", type=int, default=DEFAULT_FPS, help="frames por segundo (30)"
@@ -290,6 +368,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     generate_parser.add_argument(
         "--x264-preset", default="medium", help="preset de x264 (medium)"
+    )
+    generate_parser.add_argument(
+        "--encode-timeout",
+        type=_finite_float,
+        default=DEFAULT_ENCODE_TIMEOUT,
+        help=f"timeout de ffmpeg en segundos ({DEFAULT_ENCODE_TIMEOUT:g})",
     )
     generate_parser.add_argument(
         "--no-loop-check",
@@ -307,6 +391,6 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.handler(args))
-    except RuntimeError as exc:
+    except (OSError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

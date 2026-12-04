@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import contextlib
 import ctypes.util
+import importlib
 import os
 import subprocess
 import sys
 from pathlib import Path
+
+_ORIGINAL_FIND_LIBRARY = ctypes.util.find_library
 
 
 def _brew_prefix() -> str | None:
@@ -21,13 +24,18 @@ def _brew_prefix() -> str | None:
             capture_output=True,
             text=True,
             check=True,
+            timeout=5,
         ).stdout.strip()
-    except (FileNotFoundError, subprocess.CalledProcessError):
+    except (
+        FileNotFoundError,
+        subprocess.CalledProcessError,
+        subprocess.TimeoutExpired,
+    ):
         return None
 
 
 def _find_library_wrapper(name: str) -> str | None:
-    if library := _find_library(name):
+    if library := _ORIGINAL_FIND_LIBRARY(name):
         return library
 
     if brew_prefix := _brew_prefix():
@@ -36,7 +44,7 @@ def _find_library_wrapper(name: str) -> str | None:
             f"{brew_prefix_lib}:{os.environ.get('LD_LIBRARY_PATH', '')}"
         )
 
-        if library := _find_library(name):
+        if library := _ORIGINAL_FIND_LIBRARY(name):
             if os.path.exists(library):
                 return library
             if (brew_prefix_lib / library).exists():
@@ -45,16 +53,27 @@ def _find_library_wrapper(name: str) -> str | None:
     return None
 
 
-_find_library = ctypes.util.find_library
-ctypes.util.find_library = _find_library_wrapper
+def _load_mpv_module() -> object:
+    """Importa python-mpv con el wrapper de Homebrew, sin dejar estado global."""
+    previous_ld_path = os.environ.get("LD_LIBRARY_PATH")
+    ctypes.util.find_library = _find_library_wrapper
+    try:
+        return importlib.import_module("mpv")
+    finally:
+        ctypes.util.find_library = _ORIGINAL_FIND_LIBRARY
+        if previous_ld_path is None:
+            os.environ.pop("LD_LIBRARY_PATH", None)
+        else:
+            os.environ["LD_LIBRARY_PATH"] = previous_ld_path
+
 
 try:
-    import mpv  # type: ignore[import-untyped]
+    mpv = _load_mpv_module()
 
     HAVE_MPV = True
     MPV_ERROR: str | None = None
 except (ImportError, OSError) as exc:  # pragma: no cover - depende del sistema
-    mpv = None  # type: ignore[assignment]
+    mpv = None
     HAVE_MPV = False
     MPV_ERROR = str(exc)
 

@@ -394,22 +394,30 @@ Escenas: `gradient` (manchas de color), `aurora` (cortinas de luz con estrellas)
 `ocean`, `violet`, `ember`, `dawn`, `sand` y `mist`.
 
 Ajustes útiles: `--size 1920x1080`, `--fps 30`, `--duration`, `--zoom`,
-`--detail`, `--grain`, y `--safe` (oscurece el centro para que el texto se lea).
-`--colors "#102030,#405060,..."` reemplaza la paleta.
+`--detail`, `--grain`, `--safe` (oscurece el centro para que el texto se lea) y
+`--encode-timeout`. `--colors "#102030,#405060,..."` reemplaza la paleta; los
+colores faltantes se completan alternando los dados con menos brillo.
+
+Los nombres de salida incluyen escena, paleta, resolución, semilla, FPS y
+duración. Si el archivo ya existe hay que añadir `--force`; una ejecución normal
+no sobrescribe nada.
 
 El bucle es perfecto por construcción: todo se anima con la fase `u_phase`
 (0..1) y funciones periódicas, así que el frame final empalma con el primero.
-El comando mide ese empalme al terminar (`bucle: salto … x1.01, ok`).
+El comando mide ese empalme al terminar (`bucle: salto … x1.01, ok`). Las cuatro
+escenas se prueban con todas las paletas, determinismo y fase 0/1.
 
 Los MP4 se codifican en H.264 `yuv420p` con `+faststart` (unos 3–5 MB por cada
-12 s en 1080p) y se reproducen con:
+12 s en 1080p). La escritura es atómica: ffmpeg trabaja sobre un temporal y solo
+se publica el archivo final si termina correctamente. stderr se drena a un
+archivo para evitar bloqueos y el proceso se cancela al interrumpir la CLI.
 
 ```bash
-mpv --loop-file=inf --no-audio data/backgrounds/aurora-ocean-s0.mp4
+mpv --loop-file=inf --no-audio data/backgrounds/<archivo>.mp4
 ```
 
-La integración con la proyección (video de fondo + letra encima como subtítulo
-ASS, y exportación con la letra quemada) queda pendiente.
+La proyección de texto sobre video con ASS ya está integrada. La exportación
+independiente de un video con la letra quemada sigue pendiente.
 
 ## Estado
 

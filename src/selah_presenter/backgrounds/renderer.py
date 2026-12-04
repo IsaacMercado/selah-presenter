@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import math
 import sys
 from dataclasses import dataclass, field
 from typing import Any, Self
 
 from .scenes import HEADER, VERTEX_SHADER, Scene
+
+MAX_DIMENSION = 7680
 
 
 def _load_moderngl() -> Any:
@@ -63,14 +66,30 @@ class RenderSettings:
         return self.width * self.height * 3
 
     def validate(self) -> None:
-        if self.width <= 0 or self.height <= 0:
-            raise ValueError("el tamaño debe ser positivo")
+        if not (0 < self.width <= MAX_DIMENSION and 0 < self.height <= MAX_DIMENSION):
+            raise ValueError(f"el tamaño debe estar entre 1 y {MAX_DIMENSION}")
         if self.width % 2 or self.height % 2:
             raise ValueError("ancho y alto deben ser pares (yuv420p)")
         if len(self.colors) != 4:
             raise ValueError(f"se esperaban 4 colores, llegaron {len(self.colors)}")
-        if self.detail < 1:
-            raise ValueError("detail debe ser >= 1")
+        for color in self.colors:
+            if len(color) != 3 or not all(
+                math.isfinite(channel) and 0.0 <= channel <= 1.0 for channel in color
+            ):
+                raise ValueError(f"color inválido: {color!r}")
+        if not math.isfinite(self.seed):
+            raise ValueError("seed debe ser finito")
+        if not math.isfinite(self.zoom) or not 0.05 <= self.zoom <= 10.0:
+            raise ValueError("zoom debe estar entre 0.05 y 10")
+        if not 1 <= self.detail <= 6:
+            raise ValueError("detail debe estar entre 1 y 6")
+        for name, value in (
+            ("safe", self.safe),
+            ("vignette", self.vignette),
+            ("grain", self.grain),
+        ):
+            if not math.isfinite(value) or not 0.0 <= value <= 1.0:
+                raise ValueError(f"{name} debe estar entre 0 y 1")
 
 
 class GLRenderer:

@@ -4,41 +4,61 @@ from __future__ import annotations
 
 import unittest
 
-from selah_presenter.backgrounds.palettes import resolve_colors
+from selah_presenter.backgrounds.palettes import PALETTES, resolve_colors
+from selah_presenter.backgrounds.scenes import SCENES, get_scene
 
 
 class RenderTest(unittest.TestCase):
-    """Renderiza de verdad; se salta si el entorno no tiene OpenGL headless."""
+    """Renderiza todas las escenas y paletas si hay OpenGL headless."""
 
     @classmethod
     def setUpClass(cls) -> None:
         from selah_presenter.backgrounds.renderer import GLRenderer, RenderSettings
-        from selah_presenter.backgrounds.scenes import get_scene
 
-        cls.settings = RenderSettings(
-            width=64,
-            height=36,
+        settings = RenderSettings(
+            width=32,
+            height=18,
             colors=resolve_colors("dusk"),
             detail=3,
         )
         try:
-            cls.renderer = GLRenderer(get_scene("aurora"), cls.settings)
+            with GLRenderer(get_scene("aurora"), settings):
+                pass
         except RuntimeError as exc:
             raise unittest.SkipTest(f"sin contexto OpenGL: {exc}") from exc
 
-    @classmethod
-    def tearDownClass(cls) -> None:
-        if hasattr(cls, "renderer"):
-            cls.renderer.close()
+    def test_all_scenes_and_palettes(self) -> None:
+        from selah_presenter.backgrounds.renderer import GLRenderer, RenderSettings
 
-    def test_frame_size(self) -> None:
-        frame = self.renderer.render(0.0)
-        self.assertEqual(len(frame), self.settings.frame_size)
+        for scene in SCENES.values():
+            for palette in PALETTES.values():
+                with self.subTest(scene=scene.key, palette=palette.key):
+                    settings = RenderSettings(
+                        width=32,
+                        height=18,
+                        colors=resolve_colors(palette.key),
+                        detail=3,
+                    )
+                    with GLRenderer(scene, settings) as renderer:
+                        first = renderer.render(0.0)
+                        deterministic = renderer.render(0.0)
+                        later = renderer.render(0.25)
 
-    def test_motion_between_frames(self) -> None:
-        first = self.renderer.render(0.0)
-        later = self.renderer.render(0.25)
-        self.assertNotEqual(first, later)
+                    self.assertEqual(len(first), settings.frame_size)
+                    self.assertEqual(first, deterministic)
+                    self.assertNotEqual(first, later)
+
+    def test_phase_one_wraps_to_zero(self) -> None:
+        from selah_presenter.backgrounds.renderer import GLRenderer, RenderSettings
+
+        settings = RenderSettings(
+            width=32,
+            height=18,
+            colors=resolve_colors("dusk"),
+            detail=3,
+        )
+        with GLRenderer(get_scene("aurora"), settings) as renderer:
+            self.assertEqual(renderer.render(0.0), renderer.render(1.0))
 
 
 if __name__ == "__main__":

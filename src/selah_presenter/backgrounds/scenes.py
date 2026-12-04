@@ -131,9 +131,10 @@ void main() {
         color += tints[i] * weight * 0.55;
     }
 
-    // Banda de luz en diagonal.
+    // Banda de luz en diagonal. Se evita pow() con base potencialmente negativa.
     float bandPos = 0.15 + 0.10 * sin(TAU * u_phase + u_seed);
-    float band = exp(-pow((uv.y - uv.x * 0.6 - bandPos) * 4.0, 2.0));
+    float bandBase = (uv.y - uv.x * 0.6 - bandPos) * 4.0;
+    float band = exp(-bandBase * bandBase);
     color += u_c3 * band * 0.10;
 
     color = 1.0 - exp(-color * 1.25);
@@ -155,7 +156,8 @@ void main() {
     vec2 cell = floor(starUV);
     vec2 local = fract(starUV) - 0.5;
     float chance = hash21(cell);
-    float star = smoothstep(0.30, 0.0, length(local)) * smoothstep(0.975, 0.999, chance);
+    float star = (1.0 - smoothstep(0.0, 0.30, length(local)))
+        * smoothstep(0.975, 0.999, chance);
     float twinkle = 0.65 + 0.35 * sin(TAU * u_phase * 2.0 + hash21(cell + 3.7) * TAU);
     color += vec3(0.82, 0.90, 1.0) * star * twinkle * smoothstep(0.40, 0.85, uv.y);
 
@@ -174,13 +176,14 @@ void main() {
 
         // La columna se curva apenas con la altura.
         float curve = 0.06 * sin(uv.y * 2.4 + fi * 2.0 + u_seed);
-        float column = exp(-pow((uv.x - centerX - curve) / width, 2.0));
+        float columnBase = (uv.x - centerX - curve) / width;
+        float column = exp(-columnBase * columnBase);
 
         // Borde inferior y superior irregulares: esto es lo que la hace orgánica.
         float baseLine = 0.18 + 0.03 * sin(fi * 1.3 + u_seed);
         float topLine = 0.55 + 0.45 * (fbm(vec2(uv.x * 2.0 + fi * 4.0, 0.0) + drift, 3) - 0.30);
         float vertical = smoothstep(baseLine, baseLine + 0.10, uv.y)
-            * smoothstep(topLine, topLine - 0.30, uv.y);
+            * (1.0 - smoothstep(topLine - 0.30, topLine, uv.y));
 
         float filaments = 0.35 + 0.65 * smoothstep(0.30, 0.80,
             fbm(vec2(uv.x * 22.0 + fi * 7.0, uv.y * 1.1) + drift * 1.2, 4));
@@ -212,7 +215,7 @@ void main() {
     density = smoothstep(0.40, 0.72, density);
 
     // Más nubes abajo; cielo despejado arriba.
-    density *= smoothstep(1.0, 0.30, uv.y) * 0.78 + 0.22;
+    density *= (1.0 - smoothstep(0.30, 1.0, uv.y)) * 0.78 + 0.22;
 
     // Relieve aproximado para sombrear los bordes.
     float relief = fbm(q * 0.60 + warpB * 2.2 + vec2(0.030, 0.050), 4)
@@ -250,7 +253,7 @@ void main() {
     // Ruido muestreado sobre un círculo: periódico en el ángulo, sin costura en ±PI.
     vec2 ring = vec2(cos(angle), sin(angle));
     float beams = fbm(ring * 3.0 + loopOffset(1.0, 1.0), 5);
-    float shafts = pow(smoothstep(0.30, 0.85, beams), 1.6);
+    float shafts = pow(max(smoothstep(0.30, 0.85, beams), 0.0), 1.6);
 
     vec3 color = mix(u_c0, u_c1, smoothstep(0.0, 1.0, uv.y * 0.75 + 0.25));
     vec3 tint = mix(u_c2, u_c3, smoothstep(0.10, 0.85, radius));
