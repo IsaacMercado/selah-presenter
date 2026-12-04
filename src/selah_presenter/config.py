@@ -70,3 +70,7 @@ THUMBNAILS_DIR = DATA_DIR / "thumbnails"
 # Texto superpuesto a un video de fondo (se genera como subtítulo ASS).
 CACHE_DIR = DATA_DIR / "cache"
 OVERLAY_PATH = CACHE_DIR / "texto.ass"
+
+# Diagnóstico local. La carpeta completa `data/` está ignorada por Git.
+LOG_DIR = DATA_DIR / "logs"
+LOG_PATH = LOG_DIR / "selah-presenter.log"
