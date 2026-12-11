@@ -26,6 +26,10 @@ nuevos sin salir de la aplicación.
 La generación corre en segundo plano con `TaskManager`; si la aplicación se
 cierra, las tareas se cancelan.
 
+Requiere `moderngl` y `numpy` del grupo `dev` (`./scripts/uv sync`) y `ffmpeg`.
+La galería y la vista previa de imágenes funcionan sin ese grupo; la vista previa
+de videos solo necesita `ffmpeg`.
+
 ## Uso del fondo predeterminado
 
 `QuotesTab` consulta el fondo configurado al proyectar un versículo, un capítulo

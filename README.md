@@ -176,6 +176,9 @@ cachea.
   duración. **Vista previa** produce un PNG temporal y **Generar video** crea un
   MP4 en el directorio de fondos del usuario.
 - La generación corre en segundo plano y se cancela al cerrar la aplicación.
+  Requiere `moderngl`/`numpy` del grupo `dev` (`./scripts/uv sync`) y `ffmpeg`.
+  La galería y la vista previa de imágenes funcionan sin ese grupo; la vista
+  previa de videos solo necesita `ffmpeg`.
 
 Especificación: `docs/backgrounds-editor.md`.
 
