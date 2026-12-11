@@ -545,6 +545,7 @@ Evidencia:
 - 212 pruebas unitarias y 28 de integración (14 omitidas sin pantalla); con
   `xvfb-run` pasan las 28.
 - Cobertura: **40 %**.
+- CI validada: `48890250170`.
 - Commits: `e955c15`, `a914715`.
 
 ### Otros candidatos
