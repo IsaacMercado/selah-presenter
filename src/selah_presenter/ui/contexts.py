@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..app_controller import AppController
+from ..backgrounds.settings import BackgroundSettings
 from ..library import HymnLibrary
 from ..models import Hymn
 from ..paths import AppPaths
@@ -42,9 +43,20 @@ class QuotesContext:
     tasks: TaskManager
     app: AppController
     show_status: Callable[[str], None]
+    default_background: Callable[[], str] = lambda: ""
 
     def show_text(self, *args, **kwargs) -> None:
         self.app.show_text(*args, **kwargs)
+
+
+@dataclass(frozen=True)
+class BackgroundsContext:
+    backgrounds_dir: Path
+    legacy_backgrounds_dir: Path
+    cache_dir: Path
+    settings: BackgroundSettings
+    tasks: TaskManager
+    show_status: Callable[[str], None]
 
 
 @dataclass(frozen=True)
