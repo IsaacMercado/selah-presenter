@@ -399,6 +399,7 @@ Evidencia:
   historial y planes corren sin wx, mpv ni pantalla.
 - Pruebas GUI de proyección verificadas con `xvfb-run`.
 - Cobertura: **44 %**.
+- CI validada: `48880954219`.
 - Commit: `48dac2d`.
 
 Criterio de salida:
