@@ -490,6 +490,7 @@ Evidencia:
 - 197 pruebas unitarias y 22 de integración (9 omitidas sin pantalla); con
   `xvfb-run` pasan las 22, incluidas las 4 del plan de servicio.
 - Cobertura: **42 %**.
+- CI validada: `48887531565`.
 - Commit: `5b1fc37`.
 
 ### Otros candidatos
