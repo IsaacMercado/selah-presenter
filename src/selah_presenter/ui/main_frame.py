@@ -15,17 +15,18 @@ from ..paths import AppPaths
 from ..playlist import HistoryStore
 from ..service_plan import ServicePlan
 from ..tasks import TaskManager
-from .backgrounds_tab import BackgroundsTab
+from ..text_style import TextStyleStore
 from .contexts import (
-    BackgroundsContext,
     HistoryContext,
     HymnsContext,
+    LyricsContext,
     QuotesContext,
     ServiceContext,
     VideosContext,
 )
 from .history_panel import HistoryPanel
 from .hymns_tab import HymnsTab
+from .lyrics_tab import LyricsTab
 from .playback_wx import create_playback_controller
 from .projection import ProjectionFrame, StageMode
 from .quotes_tab import QuotesTab
@@ -36,7 +37,7 @@ from .videos_tab import VideosTab
 HYMNS_PAGE = 0
 QUOTES_PAGE = 1
 VIDEOS_PAGE = 2
-BACKGROUNDS_PAGE = 4
+LYRICS_PAGE = 4
 
 HISTORY_WIDTH = 380
 
@@ -69,6 +70,11 @@ class MainFrame(wx.Frame):
         )
         self.controller = create_playback_controller(self, self)
         self.projection: ProjectionFrame | None = None
+        self.text_style_store = TextStyleStore(
+            self.paths.config_dir / "text_style.json"
+        )
+        self.text_style_warning: str | None = None
+        self._prepare_text_style()
         self.app_controller = self._build_app_controller()
 
         self.CreateStatusBar()
@@ -125,13 +131,14 @@ class MainFrame(wx.Frame):
                 user_data_dir=self.paths.user_data_dir,
             ),
         )
-        self.backgrounds_tab = BackgroundsTab(
+        self.lyrics_tab = LyricsTab(
             self.notebook,
-            BackgroundsContext(
+            LyricsContext(
                 backgrounds_dir=self.paths.backgrounds_dir,
                 legacy_backgrounds_dir=self.paths.legacy_data_dir / "backgrounds",
                 cache_dir=self.paths.cache_dir,
-                settings=self.background_settings,
+                background_settings=self.background_settings,
+                text_style_store=self.text_style_store,
                 tasks=self.tasks,
                 show_status=self.show_status,
             ),
@@ -140,7 +147,7 @@ class MainFrame(wx.Frame):
         self.notebook.AddPage(self.quotes_tab, " Citas ")
         self.notebook.AddPage(self.videos_tab, " Videos ")
         self.notebook.AddPage(self.service_tab, " Servicio ")
-        self.notebook.AddPage(self.backgrounds_tab, " Fondos ")
+        self.notebook.AddPage(self.lyrics_tab, " Letras ")
 
         self.history_panel = HistoryPanel(
             self.splitter,
@@ -182,6 +189,7 @@ class MainFrame(wx.Frame):
                 self.history.load_warning,
                 self.service_plan_warning,
                 self.background_settings_warning,
+                self.text_style_warning,
                 self.quotes_tab.store.load_warning,
                 *self.quotes_tab.manager.load_warnings,
             )
@@ -211,6 +219,7 @@ class MainFrame(wx.Frame):
             on_history_changed=lambda: self.history_panel.sync(),
             on_status=self.show_status,
             on_activate=self.Raise,
+            default_style=lambda: self.text_style_store.current,
         )
 
     def _prepare_service_plan(self) -> None:
@@ -232,6 +241,13 @@ class MainFrame(wx.Frame):
                 f"No se pudo leer la preferencia de fondo: {exc}"
             )
             logger.error(self.background_settings_warning)
+
+    def _prepare_text_style(self) -> None:
+        try:
+            self.text_style_store.load()
+        except AppError as exc:
+            self.text_style_warning = f"No se pudo leer el estilo de texto: {exc}"
+            logger.error(self.text_style_warning)
 
     # ---- Servicios compartidos -----------------------
 
@@ -303,13 +319,13 @@ class MainFrame(wx.Frame):
         event.Skip()
 
     def _on_page_changed(self, event: wx.BookCtrlEvent) -> None:
-        if event.GetSelection() == BACKGROUNDS_PAGE:
-            self.backgrounds_tab.activate()
+        if event.GetSelection() == LYRICS_PAGE:
+            self.lyrics_tab.activate()
         event.Skip()
 
     def _on_close(self, _event: wx.CloseEvent) -> None:
         self._instance_timer.Stop()
-        self.backgrounds_tab.close()
+        self.lyrics_tab.close()
         self.tasks.close()
         self.controller.close()
         self.quotes_tab.close()

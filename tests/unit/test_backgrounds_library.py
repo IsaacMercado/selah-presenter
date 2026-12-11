@@ -6,7 +6,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from selah_presenter.backgrounds.library import discover_backgrounds
+from selah_presenter.backgrounds.library import (
+    discover_backgrounds,
+    import_background,
+)
 
 
 class BackgroundLibraryTest(unittest.TestCase):
@@ -39,6 +42,15 @@ class BackgroundLibraryTest(unittest.TestCase):
 
     def test_missing_directories_are_ignored(self) -> None:
         self.assertEqual(discover_backgrounds([self.root / "nope"]), [])
+
+    def test_import_copies_without_overwriting(self) -> None:
+        source = self.root / "elegida.png"
+        source.write_bytes(b"imagen")
+        first = import_background(source, self.user)
+        second = import_background(source, self.user)
+        self.assertEqual(first.name, "elegida.png")
+        self.assertEqual(second.name, "elegida-1.png")
+        self.assertEqual(first.read_bytes(), b"imagen")
 
 
 if __name__ == "__main__":

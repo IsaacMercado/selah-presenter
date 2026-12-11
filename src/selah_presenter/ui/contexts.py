@@ -15,6 +15,7 @@ from ..playback import PlaybackController
 from ..playlist import HistoryStore, PlaylistItem
 from ..service_plan import ServicePlan
 from ..tasks import TaskManager
+from ..text_style import TextStyleStore
 from .thumbnails import ThumbnailCache
 
 
@@ -50,11 +51,12 @@ class QuotesContext:
 
 
 @dataclass(frozen=True)
-class BackgroundsContext:
+class LyricsContext:
     backgrounds_dir: Path
     legacy_backgrounds_dir: Path
     cache_dir: Path
-    settings: BackgroundSettings
+    background_settings: BackgroundSettings
+    text_style_store: TextStyleStore
     tasks: TaskManager
     show_status: Callable[[str], None]
 
