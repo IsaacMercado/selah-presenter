@@ -75,6 +75,24 @@ class ServicePlan:
         candidate.insert(target, entry)
         self._commit(candidate)
 
+    def set_note(self, index: int, note: str) -> bool:
+        if not 0 <= index < len(self.entries):
+            return False
+        cleaned = note.strip()
+        if cleaned == self.entries[index].note:
+            return False
+        candidate = list(self.entries)
+        candidate[index] = ServiceEntry(candidate[index].item, cleaned)
+        self._commit(candidate)
+        return True
+
+    def duplicate_at(self, index: int) -> int | None:
+        if not 0 <= index < len(self.entries):
+            return None
+        entry = self.entries[index]
+        self.add(entry.item, note=entry.note, position=index + 1)
+        return index + 1
+
     def clear(self) -> None:
         self._commit([])
 
@@ -96,13 +114,14 @@ class ServicePlan:
             raise ServicePlanError(
                 f"no se pudo guardar {destination.name}: {exc}"
             ) from exc
+        self.path = destination
 
     def load(self, path: Path | str | None = None) -> int:
         source = Path(path) if path is not None else self.path
         if source is None:
             raise ServicePlanError("el plan no tiene archivo")
-        self.path = source
         entries = self._read(source)
+        self.path = source
         self.entries = entries
         return len(entries)
 

@@ -51,6 +51,38 @@ class ServicePlanTest(unittest.TestCase):
         self.assertEqual(loaded[0].note, "Primera")
         self.assertEqual(loaded[1].note, "Repetir")
 
+    def test_set_note_updates_entry(self) -> None:
+        plan = ServicePlan()
+        plan.add(entry("A"))
+        self.assertTrue(plan.set_note(0, "  Oración  "))
+        self.assertEqual(plan[0].note, "Oración")
+        self.assertFalse(plan.set_note(0, "Oración"))
+        self.assertFalse(plan.set_note(9, "Fuera"))
+
+    def test_duplicate_at_keeps_note_and_order(self) -> None:
+        plan = ServicePlan()
+        plan.add(entry("A"), note="Primera")
+        plan.add(entry("B"))
+        index = plan.duplicate_at(0)
+        self.assertEqual(index, 1)
+        self.assertEqual([item.item.title for item in plan], ["A", "A", "B"])
+        self.assertEqual(plan[1].note, "Primera")
+        self.assertIsNone(plan.duplicate_at(9))
+
+    def test_save_as_updates_path(self) -> None:
+        plan = ServicePlan()
+        plan.add(entry("A"))
+        plan.save(self.path)
+        self.assertEqual(plan.path, self.path)
+
+    def test_failed_load_keeps_previous_path(self) -> None:
+        plan = ServicePlan()
+        broken = Path(self.temp.name) / "roto.json"
+        broken.write_text("no es json", encoding="utf-8")
+        with self.assertRaises(ServicePlanError):
+            plan.load(broken)
+        self.assertIsNone(plan.path)
+
     def test_invalid_file_is_rejected(self) -> None:
         self.path.write_text('{"kind": "playlist", "version": 1}', encoding="utf-8")
         with self.assertRaises(ServicePlanError):
