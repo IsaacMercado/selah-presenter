@@ -2,7 +2,21 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import wx
+
+
+@dataclass(frozen=True)
+class _TextLayout:
+    title_font: wx.Font
+    body_font: wx.Font
+    lines: tuple[str, ...]
+    line_height: int
+    title_width: int
+    title_height: int
+    gap: int
+    total_height: int
 
 
 class TextPanel(wx.Panel):
@@ -12,12 +26,16 @@ class TextPanel(wx.Panel):
         self.SetBackgroundColour(wx.BLACK)
         self._title = ""
         self._body = ""
+        self._layout_key: tuple[str, str, int, int] | None = None
+        self._layout: _TextLayout | None = None
         self.Bind(wx.EVT_PAINT, self._on_paint)
         self.Bind(wx.EVT_SIZE, self._on_size)
 
     def set_text(self, title: str, body: str) -> None:
         self._title = (title or "").strip()
         self._body = (body or "").strip()
+        self._layout_key = None
+        self._layout = None
         self.Refresh(eraseBackground=False)
 
     def _on_size(self, event: wx.SizeEvent) -> None:
@@ -43,21 +61,19 @@ class TextPanel(wx.Panel):
             lines.append(current)
         return lines
 
-    def _on_paint(self, _event: wx.PaintEvent) -> None:
-        dc = wx.BufferedPaintDC(self)
-        dc.SetBackground(wx.Brush(wx.BLACK))
-        dc.Clear()
-        dc.SetTextForeground(wx.WHITE)
-
-        width, height = self.GetClientSize()
+    def _compute_layout(
+        self,
+        dc: wx.DC,
+        width: int,
+        height: int,
+    ) -> _TextLayout | None:
+        """Calcula el layout completo; se cachea por texto y tamaño."""
         if width < 40 or height < 40 or not (self._title or self._body):
-            return
+            return None
 
         max_width = max(120, int(width * 0.88))
-        base_title = max(28, min(84, width // 18))
-        base_body = max(18, min(60, width // 24))
-        title_size = base_title
-        body_size = base_body
+        title_size = max(28, min(84, width // 18))
+        body_size = max(18, min(60, width // 24))
 
         title_font = wx.Font(
             title_size,
@@ -117,17 +133,50 @@ class TextPanel(wx.Panel):
             )
 
         total = title_height + gap + len(lines) * line_height
-        y = max(10, (height - total) // 2)
+        return _TextLayout(
+            title_font=title_font,
+            body_font=body_font,
+            lines=tuple(lines),
+            line_height=line_height,
+            title_width=title_width,
+            title_height=title_height,
+            gap=gap,
+            total_height=total,
+        )
+
+    def _ensure_layout(
+        self,
+        dc: wx.DC,
+        width: int,
+        height: int,
+    ) -> _TextLayout | None:
+        key = (self._title, self._body, width, height)
+        if key != self._layout_key:
+            self._layout_key = key
+            self._layout = self._compute_layout(dc, width, height)
+        return self._layout
+
+    def _on_paint(self, _event: wx.PaintEvent) -> None:
+        dc = wx.BufferedPaintDC(self)
+        dc.SetBackground(wx.Brush(wx.BLACK))
+        dc.Clear()
+        dc.SetTextForeground(wx.WHITE)
+
+        width, height = self.GetClientSize()
+        layout = self._ensure_layout(dc, width, height)
+        if layout is None:
+            return
+
+        y = max(10, (height - layout.total_height) // 2)
 
         if self._title:
-            dc.SetFont(title_font)
-            text_width, text_height = dc.GetTextExtent(self._title)
-            dc.DrawText(self._title, (width - text_width) // 2, y)
-            y += text_height + gap
+            dc.SetFont(layout.title_font)
+            dc.DrawText(self._title, (width - layout.title_width) // 2, y)
+            y += layout.title_height + layout.gap
 
-        dc.SetFont(body_font)
-        for line in lines:
+        dc.SetFont(layout.body_font)
+        for line in layout.lines:
             if line:
                 text_width, _ = dc.GetTextExtent(line)
                 dc.DrawText(line, (width - text_width) // 2, y)
-            y += line_height
+            y += layout.line_height
