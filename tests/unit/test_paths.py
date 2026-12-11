@@ -46,6 +46,7 @@ class AppPathsTest(unittest.TestCase):
             paths.content_seed_path, sibling / "Contenido" / "contenido.json"
         )
         self.assertEqual(paths.user_data_dir, self.root / "user")
+        self.assertEqual(paths.backgrounds_dir, self.root / "user" / "backgrounds")
         self.assertEqual(paths.log_path, self.root / "logs" / "selah-presenter.log")
 
     def test_explicit_media_root_and_legacy_env(self) -> None:

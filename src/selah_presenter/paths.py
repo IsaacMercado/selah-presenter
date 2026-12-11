@@ -55,6 +55,7 @@ class AppPaths:
     content_path: Path
     history_path: Path
     bibles_dir: Path
+    backgrounds_dir: Path
     config_dir: Path
     bible_settings_path: Path
     cache_dir: Path
@@ -136,6 +137,10 @@ class AppPaths:
             content_path=_path(_env("CONTENT", env), user_data / "contenido.json"),
             history_path=_path(_env("HISTORY", env), user_data / "historial.json"),
             bibles_dir=bibles_dir,
+            backgrounds_dir=_path(
+                _env("BACKGROUNDS", env),
+                user_data / "backgrounds",
+            ),
             config_dir=config_dir,
             bible_settings_path=config_dir / "bible_settings.json",
             cache_dir=cache_dir,
@@ -158,6 +163,7 @@ class AppPaths:
             self.log_dir,
             self.bibles_dir,
             self.thumbnails_dir,
+            self.backgrounds_dir,
         ):
             directory.mkdir(parents=True, exist_ok=True)
 
