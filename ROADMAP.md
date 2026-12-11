@@ -30,8 +30,8 @@ Presenter*).
 | 5. Red, tareas y miniaturas | Completada | Fase 1 |
 | 6. Rutas y empaquetado | Completada | Fase 2 |
 | 7. Generador de fondos | Completada | Fase 1 |
-| 8. Arquitectura y testabilidad | Siguiente | Fase 4 |
-| 9. Rendimiento medido | Pendiente | Fases 3, 4 y 5 |
+| 8. Arquitectura y testabilidad | Completada | Fase 4 |
+| 9. Rendimiento medido | Siguiente | Fases 3, 4 y 5 |
 | 10. Funciones de producto | Pendiente | Fase 8 |
 
 ---
@@ -362,31 +362,56 @@ Criterio de salida:
 
 ## Fase 8 — Arquitectura y testabilidad
 
-**Estado:** siguiente.
+**Estado:** completada.
 
 **Objetivo:** separar casos de uso, UI e infraestructura sin reescribir.
 
 Tareas:
 
-- [ ] Extraer el núcleo de reproducción fuera de `ui/`.
-- [ ] Definir un protocolo de reproductor y un adaptador wx.
-- [ ] Extraer `AppController` y reducir responsabilidades de `MainFrame`.
-- [ ] Pasar interfaces reducidas a las pestañas.
-- [ ] Convertir errores de frontera en tipos explícitos.
-- [ ] Añadir validación por tipo y migraciones a `PlaylistItem`.
-- [ ] Separar conceptualmente historial de lista de servicio.
+- [x] Extraer el núcleo de reproducción fuera de `ui/`.
+- [x] Definir un protocolo de reproductor y un adaptador wx.
+- [x] Extraer `AppController` y reducir responsabilidades de `MainFrame`.
+- [x] Pasar interfaces reducidas a las pestañas.
+- [x] Convertir errores de frontera en tipos explícitos.
+- [x] Añadir validación por tipo y migraciones a `PlaylistItem`.
+- [x] Separar conceptualmente historial de lista de servicio.
+
+Evidencia:
+
+- `src/selah_presenter/playback.py` contiene el estado y la lógica de
+  reproducción; ya no importa wx ni construye adaptadores concretos.
+- `PlaybackHost`, `ProjectionPort`, `AudioPort`, `VideoPort` y `TimerPort`
+  describen las fronteras; `ui/playback_wx.py` concentra el timer, `wx.CallAfter`
+  y la detección de pantallas.
+- `src/selah_presenter/app_controller.py` reúne historial, reproducción,
+  proyección, replay y apertura de archivos/URLs.
+- Las pestañas y el panel de historial reciben `HymnsContext`, `QuotesContext`,
+  `VideosContext` y `HistoryContext` desde `ui/contexts.py`, sin depender de la
+  ventana completa.
+- `errors.AppError` es la base de `StorageError`, `PlaylistError`,
+  `ContentStoreError`, `BibleError` y `ServicePlanError`.
+- Las listas usan esquema v2; la migración v1 canoniza enlaces de YouTube y la
+  clave de historial deduplica distintas variantes de la misma URL. Los campos
+  se validan por tipo al leer y al agregar.
+- `HistoryStore` representa el historial MRU; `ServicePlan` conserva orden,
+  duplicados y notas para una futura planificación de servicio.
+- 185 pruebas unitarias y 15 de integración locales; los flujos de reproducción,
+  historial y planes corren sin wx, mpv ni pantalla.
+- Pruebas GUI de proyección verificadas con `xvfb-run`.
+- Cobertura: **44 %**.
+- Commit: `48dac2d`.
 
 Criterio de salida:
 
-- [ ] Los flujos críticos se prueban sin wx, mpv ni pantalla.
-- [ ] `MainFrame` deja de contener reglas de negocio.
-- [ ] No se introduce un event bus ni un contenedor DI innecesario.
+- [x] Los flujos críticos se prueban sin wx, mpv ni pantalla.
+- [x] `MainFrame` deja de contener reglas de negocio.
+- [x] No se introduce un event bus ni un contenedor DI innecesario.
 
 ---
 
 ## Fase 9 — Rendimiento medido
 
-**Estado:** pendiente.
+**Estado:** siguiente.
 
 **Objetivo:** mejorar fluidez sin optimizaciones especulativas.
 
