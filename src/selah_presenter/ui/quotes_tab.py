@@ -35,7 +35,7 @@ class QuotesTab(wx.Panel):
 
         self._build_ui()
         self._refresh_saved()
-        self._load_versions(refresh=False)
+        self._load_versions()
 
     # ---- Interfaz -----------------------------------
 
@@ -173,10 +173,8 @@ class QuotesTab(wx.Panel):
 
     # ---- Versiones de la Biblia ---------------------
 
-    def _load_versions(self, *, refresh: bool = True) -> None:
+    def _load_versions(self) -> None:
         self._loading_versions = True
-        if refresh:
-            self.manager.refresh()
         versions = self.manager.versions
         self.version_choice.Set(
             [
@@ -272,12 +270,12 @@ class QuotesTab(wx.Panel):
                 wx.OK | wx.ICON_ERROR,
                 self,
             )
-            self._load_versions(refresh=False)
+            self._load_versions()
             return
         self._set_version(version)
 
     def _refresh_after_bible_change(self) -> None:
-        self._load_versions(refresh=False)
+        self._load_versions()
 
     def _manage_bibles(self, _event: wx.CommandEvent) -> None:
         dialog = BibleManagerDialog(
@@ -290,7 +288,6 @@ class QuotesTab(wx.Panel):
             dialog.ShowModal()
         finally:
             dialog.Destroy()
-        self._load_versions(refresh=False)
 
     def close(self) -> None:
         self.manager.close()
