@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
 
 import wx
 
@@ -11,25 +10,23 @@ from ..bible import BibleBook, BibleError, BibleManager, BibleVersion
 from ..content_store import ContentItem, ContentStore, ContentStoreError
 from ..playlist import ItemKind
 from .bible_manager import BibleManagerDialog
-
-if TYPE_CHECKING:
-    from .main_frame import MainFrame
+from .contexts import QuotesContext
 
 logger = logging.getLogger(__name__)
 
 
 class QuotesTab(wx.Panel):
-    def __init__(self, parent: wx.Window, app: MainFrame) -> None:
+    def __init__(self, parent: wx.Window, context: QuotesContext) -> None:
         super().__init__(parent)
-        self.app = app
+        self.ctx = context
         self.store = ContentStore(
-            app.paths.content_path,
-            seed_path=app.paths.content_seed_path,
+            context.paths.content_path,
+            seed_path=context.paths.content_seed_path,
         )
         self.manager = BibleManager(
-            app.paths.bibles_dir,
-            app.paths.bible_json_path,
-            app.paths.bible_settings_path,
+            context.paths.bibles_dir,
+            context.paths.bible_json_path,
+            context.paths.bible_settings_path,
         )
         self.version: BibleVersion | None = None
         self.books: list[BibleBook] = []
@@ -286,7 +283,7 @@ class QuotesTab(wx.Panel):
         dialog = BibleManagerDialog(
             self,
             self.manager,
-            self.app.tasks,
+            self.ctx.tasks,
             on_change=self._refresh_after_bible_change,
         )
         try:
@@ -368,7 +365,7 @@ class QuotesTab(wx.Panel):
         verse = self._verse_value()
         reference = self.version.reference(book.number, chapter, verse)
         text = self.version.verse(book.number, chapter, verse)
-        self.app.show_text(reference, text, subtitle=self.version.meta.name)
+        self.ctx.show_text(reference, text, subtitle=self.version.meta.name)
 
     def _project_chapter(self, _event: wx.CommandEvent) -> None:
         book = self._selected_book()
@@ -385,7 +382,7 @@ class QuotesTab(wx.Panel):
         reference = self.version.reference(book.number, chapter)
         text = self.version.chapter_text(book.number, chapter)
         self.bible_status.SetLabel("")
-        self.app.show_text(reference, text, subtitle=self.version.meta.name)
+        self.ctx.show_text(reference, text, subtitle=self.version.meta.name)
 
     def _save_verse(self, _event: wx.CommandEvent) -> None:
         book = self._selected_book()
@@ -407,7 +404,7 @@ class QuotesTab(wx.Panel):
             )
             return
         self._refresh_saved()
-        self.app.show_status(f"Guardado: {reference}")
+        self.ctx.show_status(f"Guardado: {reference}")
 
     # ---- Citas guardadas ----------------------------
 
@@ -425,7 +422,7 @@ class QuotesTab(wx.Panel):
         if index is None:
             return
         item = self.store.items[index]
-        self.app.show_text(item.title, item.body, kind=ItemKind.TEXT)
+        self.ctx.show_text(item.title, item.body, kind=ItemKind.TEXT)
 
     def _remove_saved(self, _event: wx.CommandEvent) -> None:
         index = self._selected_saved_index()
@@ -448,7 +445,7 @@ class QuotesTab(wx.Panel):
         title = self.title_ctrl.GetValue().strip()
         body = self.body_ctrl.GetValue().strip()
         if not title or not body:
-            self.app.show_status("El título y el contenido son obligatorios")
+            self.ctx.show_status("El título y el contenido son obligatorios")
             return
         kind = "versiculo" if self.kind_choice.GetSelection() == 0 else "texto"
         try:
@@ -465,4 +462,4 @@ class QuotesTab(wx.Panel):
         self.title_ctrl.SetValue("")
         self.body_ctrl.SetValue("")
         self._refresh_saved()
-        self.app.show_status(f"Agregado: {title}")
+        self.ctx.show_status(f"Agregado: {title}")

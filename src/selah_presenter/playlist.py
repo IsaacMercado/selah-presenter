@@ -16,8 +16,10 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from .errors import AppError
 from .models import Hymn
 from .storage import StorageError, atomic_write_json, backup_path, quarantine_file
+from .youtube import video_id_from_url
 
 logger = logging.getLogger(__name__)
 
@@ -39,10 +41,10 @@ KIND_LABELS: dict[ItemKind, str] = {
 }
 
 PLAYABLE_KINDS = frozenset({ItemKind.HYMN, ItemKind.VIDEO, ItemKind.YOUTUBE})
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 
 
-class PlaylistError(Exception):
+class PlaylistError(AppError):
     """Error al leer o escribir una lista."""
 
 
@@ -71,7 +73,8 @@ class PlaylistItem:
         if self.kind is ItemKind.VIDEO:
             return f"video:{self.ref}"
         if self.kind is ItemKind.YOUTUBE:
-            return f"youtube:{self.ref}"
+            identifier = video_id_from_url(self.ref)
+            return f"youtube:{identifier or self.ref}"
         digest = hashlib.sha1(self.body.encode("utf-8")).hexdigest()[:16]
         return f"{self.kind}:{self.title}:{digest}"
 
@@ -171,17 +174,20 @@ def load_items(path: Path | str) -> LoadResult:
         raise PlaylistError(f"no se pudo leer {path.name}: {exc}") from exc
 
     if isinstance(raw, dict):
-        version = raw.get("version", _SCHEMA_VERSION)
+        version = raw.get("version", 1)
         if not isinstance(version, int) or isinstance(version, bool):
             raise PlaylistError("la versión del archivo no es válida")
-        if version > _SCHEMA_VERSION:
+        if version < 1 or version > _SCHEMA_VERSION:
             raise PlaylistError(f"versión de lista no soportada: {version}")
         entries = raw.get("items")
     else:
+        version = 1
         entries = raw
 
     if not isinstance(entries, list):
         raise PlaylistError("el archivo no tiene una lista de elementos")
+    if version < 2:
+        entries = _migrate_v1_entries(entries)
 
     items: list[PlaylistItem] = []
     skipped = 0
@@ -195,6 +201,23 @@ def load_items(path: Path | str) -> LoadResult:
             logger.warning("Entrada de lista omitida: %s", exc)
             skipped += 1
     return LoadResult(tuple(items), skipped)
+
+
+def _migrate_v1_entries(entries: list[Any]) -> list[Any]:
+    """Normaliza enlaces de YouTube para que la identidad sea estable."""
+    migrated: list[Any] = []
+    for entry in entries:
+        if not isinstance(entry, dict) or entry.get("kind") != ItemKind.YOUTUBE:
+            migrated.append(entry)
+            continue
+        identifier = video_id_from_url(str(entry.get("ref", "")))
+        if not identifier:
+            migrated.append(entry)
+            continue
+        updated = dict(entry)
+        updated["ref"] = f"https://www.youtube.com/watch?v={identifier}"
+        migrated.append(updated)
+    return migrated
 
 
 def read_items(path: Path | str, *, strict: bool = True) -> list[PlaylistItem]:
@@ -220,11 +243,12 @@ def write_items(path: Path | str, items: list[PlaylistItem]) -> None:
 
 
 class PlaylistStore:
-    """Lista ordenada de elementos, con el más reciente primero.
+    """Almacén persistente ordenado de elementos.
 
-    Se persiste sola en ``path`` (el historial entre sesiones) y además puede
-    exportarse a cualquier otro archivo. Las mutaciones se guardan antes de
-    reemplazar el estado en memoria.
+    Las mutaciones se guardan antes de reemplazar el estado en memoria. El
+    historial usa :class:`HistoryStore`; una planificación de servicio debe usar
+    :class:`selah_presenter.service_plan.ServicePlan`, que preserva duplicados y
+    orden manual.
     """
 
     def __init__(self, path: Path | str | None = None, limit: int = 200) -> None:
@@ -359,3 +383,7 @@ class PlaylistStore:
         items = read_items(path, strict=True)
         self.replace(items)
         return len(self.items)
+
+
+class HistoryStore(PlaylistStore):
+    """Historial MRU: deduplica por ``PlaylistItem.key`` y limita su tamaño."""

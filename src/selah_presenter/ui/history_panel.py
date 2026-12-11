@@ -4,16 +4,13 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import wx
 
 from ..playlist import ItemKind, PlaylistError, PlaylistItem
+from .contexts import HistoryContext
 from .media_row import MediaRow, RowAction
 from .player_panel import PlayerPanel
-
-if TYPE_CHECKING:
-    from .main_frame import MainFrame
 
 LIST_WILDCARD = "Lista (*.json)|*.json|Todos los archivos (*.*)|*.*"
 logger = logging.getLogger(__name__)
@@ -31,10 +28,10 @@ def _subtitle(item: PlaylistItem) -> str:
 
 
 class HistoryPanel(wx.Panel):
-    def __init__(self, parent: wx.Window, app: MainFrame) -> None:
+    def __init__(self, parent: wx.Window, context: HistoryContext) -> None:
         super().__init__(parent)
-        self.app = app
-        self.store = app.history
+        self.ctx = context
+        self.store = context.history
         self._rows: list[MediaRow] = []
         self._build()
         self.refresh()
@@ -80,7 +77,7 @@ class HistoryPanel(wx.Panel):
         self.list_sizer = wx.BoxSizer(wx.VERTICAL)
         self.list_panel.SetSizer(self.list_sizer)
 
-        self.player = PlayerPanel(self, self.app.controller)
+        self.player = PlayerPanel(self, self.ctx.controller)
 
         root = wx.BoxSizer(wx.VERTICAL)
         root.Add(header, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
@@ -132,12 +129,12 @@ class HistoryPanel(wx.Panel):
                 "Mostrar en pantalla y reproducir"
                 if item.can_play
                 else "Mostrar en pantalla",
-                lambda: wx.CallAfter(self.app.replay_item, item, project=True),
+                lambda: wx.CallAfter(self.ctx.replay_item, item, project=True),
             ),
             RowAction(
                 "play",
                 "Solo reproducir",
-                lambda: wx.CallAfter(self.app.replay_item, item, project=False),
+                lambda: wx.CallAfter(self.ctx.replay_item, item, project=False),
                 enabled=item.can_play,
             ),
             RowAction(
@@ -152,13 +149,13 @@ class HistoryPanel(wx.Panel):
             subtitle=_subtitle(item),
             actions=actions,
             on_activate=lambda: wx.CallAfter(
-                self.app.replay_item, item, project=not item.can_play
+                self.ctx.replay_item, item, project=not item.can_play
             ),
             background=self.list_panel.GetBackgroundColour(),
             placeholder_icon="video" if item.can_play else "text",
         )
         if item.thumbnail:
-            bitmap = self.app.thumbnails.request(
+            bitmap = self.ctx.thumbnails.request(
                 item.thumbnail,
                 lambda loaded, row=row: self._thumbnail_ready(row, loaded),
             )
@@ -190,7 +187,7 @@ class HistoryPanel(wx.Panel):
             return
         if removed:
             self.refresh()
-            self.app.show_status(f"Quitado del historial: {item.title}")
+            self.ctx.show_status(f"Quitado del historial: {item.title}")
 
     # ---- Archivos -----------------------------------
 
@@ -198,7 +195,7 @@ class HistoryPanel(wx.Panel):
         dialog = wx.FileDialog(
             self,
             "Guardar lista",
-            defaultDir=str(self.app.paths.user_data_dir),
+            defaultDir=str(self.ctx.user_data_dir),
             defaultFile="lista.json",
             wildcard=LIST_WILDCARD,
             style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT,
@@ -215,13 +212,13 @@ class HistoryPanel(wx.Panel):
         except PlaylistError as exc:
             wx.MessageBox(str(exc), "No se pudo guardar", wx.OK | wx.ICON_ERROR, self)
             return
-        self.app.show_status(f"Lista guardada: {path.name}")
+        self.ctx.show_status(f"Lista guardada: {path.name}")
 
     def _on_load(self, _event: wx.CommandEvent) -> None:
         dialog = wx.FileDialog(
             self,
             "Cargar lista",
-            defaultDir=str(self.app.paths.user_data_dir),
+            defaultDir=str(self.ctx.user_data_dir),
             wildcard=LIST_WILDCARD,
             style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST,
         )
@@ -238,7 +235,7 @@ class HistoryPanel(wx.Panel):
             wx.MessageBox(str(exc), "No se pudo cargar", wx.OK | wx.ICON_ERROR, self)
             return
         self.refresh()
-        self.app.show_status(f"Lista cargada: {path.name} ({count} elementos)")
+        self.ctx.show_status(f"Lista cargada: {path.name} ({count} elementos)")
 
     def _on_clear(self, _event: wx.CommandEvent) -> None:
         if not self.store.items:
@@ -263,4 +260,4 @@ class HistoryPanel(wx.Panel):
             )
             return
         self.refresh()
-        self.app.show_status("Historial vaciado")
+        self.ctx.show_status("Historial vaciado")

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import wx
 
@@ -11,10 +10,8 @@ from ..player import can_embed
 from ..playlist import ItemKind
 from ..tasks import TaskHandle, TaskResult
 from ..youtube import YouTubeResult, search_youtube, video_id_from_url
+from .contexts import VideosContext
 from .media_row import MediaRow, RowAction
-
-if TYPE_CHECKING:
-    from .main_frame import MainFrame
 
 VIDEO_WILDCARD = (
     "Videos (*.mp4;*.mkv;*.webm;*.avi;*.mov;*.m4v)|*.mp4;*.mkv;*.webm;*.avi;*.mov;*.m4v"
@@ -23,9 +20,9 @@ VIDEO_WILDCARD = (
 
 
 class VideosTab(wx.Panel):
-    def __init__(self, parent: wx.Window, app: MainFrame) -> None:
+    def __init__(self, parent: wx.Window, context: VideosContext) -> None:
         super().__init__(parent)
-        self.app = app
+        self.ctx = context
         self.results: list[YouTubeResult] = []
         self._rows: list[MediaRow] = []
         self._searching = False
@@ -127,12 +124,12 @@ class VideosTab(wx.Panel):
             self._set_search_status("Escribe un término para buscar")
             return
 
-        self.app.tasks.cancel(self._search_task)
+        self.ctx.tasks.cancel(self._search_task)
         self._searching = True
         self.search_btn.Disable()
         self._clear_results()
         self._set_search_status("Buscando…")
-        self._search_task = self.app.tasks.submit(
+        self._search_task = self.ctx.tasks.submit(
             "youtube-search",
             lambda _token: search_youtube(query, limit=10),
             self._show_results,
@@ -203,7 +200,7 @@ class VideosTab(wx.Panel):
             background=self.results_panel.GetBackgroundColour(),
             placeholder_icon="video",
         )
-        bitmap = self.app.thumbnails.request(
+        bitmap = self.ctx.thumbnails.request(
             result.thumbnail_url,
             lambda loaded, row=row: self._thumbnail_ready(row, loaded),
         )
@@ -223,7 +220,7 @@ class VideosTab(wx.Panel):
 
     def _play_result(self, result: YouTubeResult, project: bool) -> None:
         self.target.SetValue(result.url)
-        self.app.play_video(
+        self.ctx.play_video(
             result.url,
             project=project,
             title=result.title,
@@ -236,7 +233,7 @@ class VideosTab(wx.Panel):
 
     def start_video(self, target: str, *, project: bool, title: str) -> None:
         self.target.SetValue(target)
-        self.app.controller.play_video(target, project=project, title=title)
+        self.ctx.controller.play_video(target, project=project, title=title)
 
     def embedded_wid(self) -> int | None:
         """XID del panel negro donde mpv incrusta el video (X11)."""
@@ -296,7 +293,7 @@ class VideosTab(wx.Panel):
             title = Path(target).stem
             thumbnail = ""
 
-        self.app.play_video(
+        self.ctx.play_video(
             target,
             project=project,
             title=title,
@@ -306,4 +303,4 @@ class VideosTab(wx.Panel):
 
     def _set_search_status(self, text: str) -> None:
         self.search_status.SetLabel(text)
-        self.app.show_status(text)
+        self.ctx.show_status(text)

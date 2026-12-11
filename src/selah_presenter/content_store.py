@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from .errors import AppError
 from .storage import (
     StorageError,
     atomic_write_json,
@@ -20,7 +21,7 @@ logger = logging.getLogger(__name__)
 _ALLOWED_KINDS = frozenset({"versiculo", "texto"})
 
 
-class ContentStoreError(Exception):
+class ContentStoreError(AppError):
     """Error al leer o escribir citas y textos."""
 
 

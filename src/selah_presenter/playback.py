@@ -15,12 +15,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Protocol
-
-from ..player import MPVAudio, MPVVideo, can_embed
-
-if TYPE_CHECKING:
-    from .main_frame import MainFrame
+from typing import Protocol
 
 logger = logging.getLogger(__name__)
 
@@ -123,24 +118,39 @@ class VideoPort(AudioPort, Protocol):
     def bind_escape(self, callback: Callable[[], None]) -> None: ...
 
 
-class _WxTimer:
-    """Adapta wx.Timer a una interfaz pequeña e inyectable."""
+class ProjectionPort(Protocol):
+    display_index: int
+    player: VideoPort | None
 
-    def __init__(self, app: object, callback: Callable[[object], None]) -> None:
-        import wx
+    def ensure_player(self) -> VideoPort | None: ...
 
-        self._timer = wx.Timer(app)
-        app.Bind(wx.EVT_TIMER, callback, self._timer)  # type: ignore[attr-defined]
+    def play_video(self, target: str, ytdl_format: str | None = None) -> bool: ...
 
-    def start(self, interval_ms: int) -> None:
-        self._timer.Start(interval_ms)
+    def stop_video(self, *, notify: bool = False) -> None: ...
 
-    def stop(self) -> None:
-        self._timer.Stop()
+    def show_slide(self, path: str) -> bool: ...
+
+    def show_text(
+        self,
+        title: str,
+        body: str,
+        *,
+        background: str | None = None,
+    ) -> None: ...
+
+    def clear(self) -> None: ...
 
 
-def _default_video_factory(wid: int | None) -> MPVVideo:
-    return MPVVideo(wid=wid)
+class PlaybackHost(Protocol):
+    projection: ProjectionPort | None
+
+    def show_status(self, text: str) -> None: ...
+
+    def show_videos_page(self) -> None: ...
+
+    def ensure_projection(self) -> ProjectionPort: ...
+
+    def embedded_wid(self) -> int | None: ...
 
 
 def _is_paused(player: AudioPort) -> bool:
@@ -154,30 +164,35 @@ def _end_reason(player: AudioPort) -> str | None:
 class PlaybackController:
     def __init__(
         self,
-        app: MainFrame,
+        host: PlaybackHost,
         *,
-        audio: AudioPort | None = None,
+        audio: AudioPort,
+        video_factory: Callable[[int | None], VideoPort],
+        can_embed: Callable[[], bool],
+        schedule: Callable[[Callable[[], None]], None],
         timer: TimerPort | None = None,
-        video_factory: Callable[[int | None], VideoPort] | None = None,
+        timer_factory: Callable[
+            [Callable[[object], None]],
+            TimerPort,
+        ]
+        | None = None,
         clock: Callable[[], float] = time.monotonic,
-        schedule: Callable[[Callable[[], None]], None] | None = None,
         display_count: Callable[[], int] | None = None,
     ) -> None:
-        self.app = app
-        self.audio = audio if audio is not None else MPVAudio()
-        self._video_factory = video_factory or _default_video_factory
+        self.host = host
+        self.audio = audio
+        self._video_factory = video_factory
+        self._can_embed = can_embed
+        self._schedule = schedule
         self._clock = clock
 
-        if timer is None:
-            import wx
-
-            self._timer: TimerPort = _WxTimer(app, self._on_timer)
-            self._schedule = schedule or wx.CallAfter
-            self._display_count = display_count or (lambda: wx.Display.GetCount())
-        else:
+        if timer is not None:
             self._timer = timer
-            self._schedule = schedule or (lambda callback: callback())
-            self._display_count = display_count or (lambda: 1)
+        elif timer_factory is not None:
+            self._timer = timer_factory(self._on_timer)
+        else:
+            raise ValueError("se requiere timer o timer_factory")
+        self._display_count = display_count or (lambda: 1)
 
         self._listeners: list[Callable[[PlaybackState], None]] = []
         self._media = MediaKind.NONE
@@ -249,7 +264,7 @@ class PlaybackController:
 
     def _set_message(self, message: str) -> None:
         self._message = message
-        self.app.show_status(message)
+        self.host.show_status(message)
 
     # ---- Reproducción -------------------------------
 
@@ -318,7 +333,7 @@ class PlaybackController:
             player: VideoPort | None
             where = ""
             if project:
-                projection = self.app.ensure_projection()
+                projection = self.host.ensure_projection()
                 player = projection.ensure_player()
                 if player is not None:
                     player.set_volume(self._volume)
@@ -424,7 +439,7 @@ class PlaybackController:
         for player in (self._embedded, self._window):
             if player is not None:
                 player.set_volume(self._volume)
-        projection = self.app.projection
+        projection = self.host.projection
         if projection is not None and projection.player is not None:
             projection.player.set_volume(self._volume)
         self._notify()
@@ -455,18 +470,18 @@ class PlaybackController:
         for player in (self._embedded, self._window):
             if player is not None:
                 player.stop()
-        projection = self.app.projection
+        projection = self.host.projection
         if projection is not None:
             projection.stop_video(notify=False)
 
     def _ensure_embedded(self) -> VideoPort | None:
         if self._embedded is not None and self._embedded.available:
             return self._embedded
-        if not can_embed():
+        if not self._can_embed():
             return None
 
-        self.app.show_videos_page()
-        wid = self.app.videos_tab.embedded_wid()
+        self.host.show_videos_page()
+        wid = self.host.embedded_wid()
         if not wid:
             return None
 
@@ -566,7 +581,7 @@ class PlaybackController:
 
     def on_projection_video_stopped(self) -> None:
         """La proyección dejó de mostrar el video (ESC o ventana cerrada)."""
-        projection = self.app.projection
+        projection = self.host.projection
         if (
             self._media is MediaKind.VIDEO
             and projection is not None

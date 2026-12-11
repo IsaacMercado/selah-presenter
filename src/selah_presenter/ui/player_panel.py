@@ -8,7 +8,7 @@ import wx
 
 from . import icons
 from .media_row import IconButton
-from .playback import (
+from ..playback import (
     QUALITY_FORMATS,
     MediaKind,
     PlaybackController,

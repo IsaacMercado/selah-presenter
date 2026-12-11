@@ -1,0 +1,71 @@
+"""Interfaces reducidas que reciben las pestañas y paneles."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..app_controller import AppController
+from ..library import HymnLibrary
+from ..models import Hymn
+from ..paths import AppPaths
+from ..playback import PlaybackController
+from ..playlist import HistoryStore, PlaylistItem
+from ..tasks import TaskManager
+from .thumbnails import ThumbnailCache
+
+
+@dataclass(frozen=True)
+class HymnsContext:
+    library: HymnLibrary
+    controller: PlaybackController
+    app: AppController
+    show_status: Callable[[str], None]
+    set_title: Callable[[str], None]
+    is_showing_slides: Callable[[], bool]
+
+    def play_hymn(self, hymn: Hymn, *, project: bool = False) -> None:
+        self.app.play_hymn(hymn, project=project)
+
+    def record_item(self, item: PlaylistItem) -> None:
+        self.app.record_item(item)
+
+    def project_slide(self, path: str) -> None:
+        self.app.project_slide(path)
+
+
+@dataclass(frozen=True)
+class QuotesContext:
+    paths: AppPaths
+    tasks: TaskManager
+    app: AppController
+    show_status: Callable[[str], None]
+
+    def show_text(self, *args, **kwargs) -> None:
+        self.app.show_text(*args, **kwargs)
+
+
+@dataclass(frozen=True)
+class VideosContext:
+    controller: PlaybackController
+    tasks: TaskManager
+    thumbnails: ThumbnailCache
+    app: AppController
+    show_status: Callable[[str], None]
+
+    def play_video(self, *args, **kwargs) -> None:
+        self.app.play_video(*args, **kwargs)
+
+
+@dataclass(frozen=True)
+class HistoryContext:
+    history: HistoryStore
+    controller: PlaybackController
+    thumbnails: ThumbnailCache
+    app: AppController
+    show_status: Callable[[str], None]
+    user_data_dir: Path
+
+    def replay_item(self, item: PlaylistItem, *, project: bool) -> None:
+        self.app.replay_item(item, project=project)

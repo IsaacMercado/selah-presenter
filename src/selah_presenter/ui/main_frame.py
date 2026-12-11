@@ -4,24 +4,23 @@ from __future__ import annotations
 
 import logging
 import queue
-from pathlib import Path
 
 import wx
 
+from ..app_controller import AppController
 from ..library import HymnLibrary
 from ..paths import AppPaths
-from ..playlist import (
-    ItemKind,
-    PlaylistError,
-    PlaylistItem,
-    PlaylistStore,
-    hymn_item,
-)
+from ..playlist import HistoryStore
 from ..tasks import TaskManager
-from ..youtube import video_id_from_url
+from .contexts import (
+    HistoryContext,
+    HymnsContext,
+    QuotesContext,
+    VideosContext,
+)
 from .history_panel import HistoryPanel
 from .hymns_tab import HymnsTab
-from .playback import MediaKind, PlaybackController
+from .playback_wx import create_playback_controller
 from .projection import ProjectionFrame, StageMode
 from .quotes_tab import QuotesTab
 from .thumbnails import ThumbnailCache
@@ -55,13 +54,14 @@ class MainFrame(wx.Frame):
             self.paths.letters_dir,
             self.paths.media_dir,
         )
-        self.history = PlaylistStore(self.paths.history_path)
+        self.history = HistoryStore(self.paths.history_path)
         self.thumbnails = ThumbnailCache(
             self.paths.thumbnails_dir,
             tasks=self.tasks,
         )
-        self.controller = PlaybackController(self)
+        self.controller = create_playback_controller(self, self)
         self.projection: ProjectionFrame | None = None
+        self.app_controller = self._build_app_controller()
 
         self.CreateStatusBar()
 
@@ -69,14 +69,51 @@ class MainFrame(wx.Frame):
         self.splitter.SetMinimumPaneSize(320)
 
         self.notebook = wx.Notebook(self.splitter)
-        self.hymns_tab = HymnsTab(self.notebook, self)
-        self.quotes_tab = QuotesTab(self.notebook, self)
-        self.videos_tab = VideosTab(self.notebook, self)
+        self.hymns_tab = HymnsTab(
+            self.notebook,
+            HymnsContext(
+                library=self.library,
+                controller=self.controller,
+                app=self.app_controller,
+                show_status=self.show_status,
+                set_title=self.SetTitle,
+                is_showing_slides=self.is_showing_slides,
+            ),
+        )
+        self.quotes_tab = QuotesTab(
+            self.notebook,
+            QuotesContext(
+                paths=self.paths,
+                tasks=self.tasks,
+                app=self.app_controller,
+                show_status=self.show_status,
+            ),
+        )
+        self.videos_tab = VideosTab(
+            self.notebook,
+            VideosContext(
+                controller=self.controller,
+                tasks=self.tasks,
+                thumbnails=self.thumbnails,
+                app=self.app_controller,
+                show_status=self.show_status,
+            ),
+        )
         self.notebook.AddPage(self.hymns_tab, " Himnos ")
         self.notebook.AddPage(self.quotes_tab, " Citas ")
         self.notebook.AddPage(self.videos_tab, " Videos ")
 
-        self.history_panel = HistoryPanel(self.splitter, self)
+        self.history_panel = HistoryPanel(
+            self.splitter,
+            HistoryContext(
+                history=self.history,
+                controller=self.controller,
+                thumbnails=self.thumbnails,
+                app=self.app_controller,
+                show_status=self.show_status,
+                user_data_dir=self.paths.user_data_dir,
+            ),
+        )
         sash = max(680, self.GetClientSize().width - HISTORY_WIDTH)
         self.splitter.SplitVertically(self.notebook, self.history_panel, sash)
         self.splitter.SetSashGravity(0.0)
@@ -111,7 +148,27 @@ class MainFrame(wx.Frame):
             wx.CallAfter(self._show_startup_warnings, warnings)
 
         if initial_targets:
-            wx.CallAfter(self.enqueue_targets, initial_targets)
+            wx.CallAfter(self.app_controller.enqueue_targets, initial_targets)
+
+    def _build_app_controller(self) -> AppController:
+        return AppController(
+            library=self.library,
+            history=self.history,
+            transport=self.controller,
+            ensure_projection=self.ensure_projection,
+            start_hymn=lambda hymn, project: self.hymns_tab.start_hymn(
+                hymn,
+                project=project,
+            ),
+            start_video=lambda target, project, title: self.videos_tab.start_video(
+                target,
+                project=project,
+                title=title,
+            ),
+            on_history_changed=lambda: self.history_panel.refresh(),
+            on_status=self.show_status,
+            on_activate=self.Raise,
+        )
 
     # ---- Servicios compartidos -----------------------
 
@@ -122,6 +179,9 @@ class MainFrame(wx.Frame):
         if self.notebook.GetSelection() != VIDEOS_PAGE:
             self.notebook.SetSelection(VIDEOS_PAGE)
 
+    def embedded_wid(self) -> int | None:
+        return self.videos_tab.embedded_wid()
+
     def ensure_projection(self) -> ProjectionFrame:
         if self.projection is None:
             self.projection = ProjectionFrame(
@@ -130,9 +190,6 @@ class MainFrame(wx.Frame):
             )
         return self.projection
 
-    def is_projecting(self) -> bool:
-        return self.projection is not None and self.projection.IsShown()
-
     def is_showing_slides(self) -> bool:
         """La proyección está mostrando diapositivas (y puede seguirlas)."""
         return (
@@ -140,31 +197,6 @@ class MainFrame(wx.Frame):
             and self.projection.IsShown()
             and self.projection.mode is StageMode.SLIDE
         )
-
-    def project_slide(self, path: str) -> None:
-        if self.controller.media is MediaKind.VIDEO:
-            self.controller.stop()
-        self.ensure_projection().show_slide(path)
-
-    def project_text(self, title: str, body: str, *, background: str = "") -> None:
-        # Un solo elemento activo: mostrar un texto corta el himno y el video.
-        if self.controller.media is not MediaKind.NONE:
-            self.controller.stop()
-        self.ensure_projection().show_text(title, body, background=background or None)
-
-    def hide_projection(self) -> None:
-        if self.projection is not None:
-            self.projection.clear()
-
-    # ---- Historial y reproducción --------------------
-
-    def record_item(self, item: PlaylistItem) -> None:
-        try:
-            self.history.add(item)
-        except PlaylistError as exc:
-            logger.error("No se pudo guardar el historial: %s", exc)
-            self.show_status(f"No se pudo guardar el historial: {exc}")
-        self.history_panel.refresh()
 
     def _show_startup_warnings(self, warnings: list[str]) -> None:
         message = "\n\n".join(dict.fromkeys(warnings))
@@ -177,148 +209,7 @@ class MainFrame(wx.Frame):
             self,
         )
 
-    def play_hymn(self, hymn, *, project: bool = False) -> None:
-        self.record_item(hymn_item(hymn))
-        self.hymns_tab.start_hymn(hymn, project=project)
-
-    def play_video(
-        self,
-        target: str,
-        *,
-        project: bool,
-        title: str,
-        thumbnail: str = "",
-        kind: ItemKind = ItemKind.YOUTUBE,
-        duration: str = "",
-    ) -> None:
-        item = PlaylistItem(
-            kind=kind,
-            title=title or Path(target).name or target,
-            ref=target,
-            thumbnail=thumbnail,
-            duration=duration,
-        )
-        self.record_item(item)
-        self.videos_tab.start_video(target, project=project, title=item.title)
-
-    def show_text(
-        self,
-        title: str,
-        body: str,
-        *,
-        kind: ItemKind = ItemKind.VERSE,
-        subtitle: str = "",
-        background: str = "",
-    ) -> None:
-        self.record_item(
-            PlaylistItem(
-                kind=kind,
-                title=title,
-                body=body,
-                subtitle=subtitle,
-                background=background,
-            )
-        )
-        self.project_text(title, body, background=background)
-
-    def replay_item(self, item: PlaylistItem, *, project: bool) -> None:
-        if item.kind is ItemKind.HYMN:
-            hymn = self.library.by_num(item.ref)
-            if hymn is None:
-                self.show_status(f"No se encontró el himno {item.ref}")
-                return
-            self.play_hymn(hymn, project=project)
-            return
-
-        if item.kind in (ItemKind.VERSE, ItemKind.TEXT):
-            self.show_text(
-                item.title,
-                item.body,
-                kind=item.kind,
-                subtitle=item.subtitle,
-                background=item.background,
-            )
-            return
-
-        if item.kind is ItemKind.VIDEO:
-            path = Path(item.ref).expanduser()
-            if not path.exists():
-                self.show_status(f"No existe el archivo: {path}")
-                return
-            self.play_video(
-                str(path),
-                project=project,
-                title=item.title,
-                thumbnail=item.thumbnail,
-                kind=ItemKind.VIDEO,
-                duration=item.duration,
-            )
-            return
-
-        self.play_video(
-            item.ref,
-            project=project,
-            title=item.title,
-            thumbnail=item.thumbnail,
-            kind=ItemKind.YOUTUBE,
-            duration=item.duration,
-        )
-
     # ---- Instancia única ----------------------------
-
-    def enqueue_targets(self, targets: list[str]) -> None:
-        """Agrega archivos o URLs al historial (por «abrir con» o línea de comandos)."""
-        added = 0
-        for raw in targets:
-            target = raw.strip()
-            if not target:
-                continue
-            if target.startswith(("http://", "https://")):
-                identifier = video_id_from_url(target)
-                thumbnail = (
-                    f"https://i.ytimg.com/vi/{identifier}/mqdefault.jpg"
-                    if identifier
-                    else ""
-                )
-                self.record_item(
-                    PlaylistItem(
-                        kind=ItemKind.YOUTUBE,
-                        title=target,
-                        ref=target,
-                        thumbnail=thumbnail,
-                    )
-                )
-                added += 1
-                continue
-
-            path = Path(target).expanduser()
-            if not path.exists():
-                self.show_status(f"No existe: {path}")
-                continue
-            if path.suffix.lower() == ".json":
-                try:
-                    count = self.history.load_from(path)
-                except PlaylistError as exc:
-                    self.show_status(str(exc))
-                    continue
-                self.history_panel.refresh()
-                self.show_status(f"Lista cargada: {path.name} ({count} elementos)")
-                added += count
-                continue
-
-            self.record_item(
-                PlaylistItem(
-                    kind=ItemKind.VIDEO,
-                    title=path.stem,
-                    ref=str(path.resolve()),
-                    subtitle=str(path.parent),
-                )
-            )
-            added += 1
-
-        if added:
-            self.show_status(f"{added} elemento(s) agregados a la lista")
-            self.Raise()
 
     def _drain_instance_inbox(self, _event: wx.TimerEvent) -> None:
         while True:
@@ -333,7 +224,7 @@ class MainFrame(wx.Frame):
         if action == "enqueue":
             targets = payload.get("targets") or []
             if isinstance(targets, list):
-                self.enqueue_targets([str(target) for target in targets])
+                self.app_controller.enqueue_targets([str(target) for target in targets])
             return
         if action == "activate":
             self.Iconize(False)

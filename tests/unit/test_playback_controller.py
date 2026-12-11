@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import unittest
-from types import SimpleNamespace
-from unittest.mock import patch
 
-from selah_presenter.ui.playback import (
+from selah_presenter.playback import (
     LOADING_TIMEOUT,
     MediaKind,
     PlaybackController,
@@ -41,7 +39,6 @@ class FakeProjection:
 class FakeApp:
     def __init__(self) -> None:
         self.projection = None
-        self.videos_tab = SimpleNamespace(embedded_wid=lambda: None)
         self.statuses: list[str] = []
 
     def show_status(self, text: str) -> None:
@@ -55,16 +52,12 @@ class FakeApp:
     def show_videos_page(self) -> None:
         return
 
+    def embedded_wid(self) -> int | None:
+        return None
+
 
 class PlaybackControllerTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.embed_patch = patch(
-            "selah_presenter.ui.playback.can_embed",
-            return_value=False,
-        )
-        self.embed_patch.start()
-        self.addCleanup(self.embed_patch.stop)
-
         self.app = FakeApp()
         self.audio = FakeMediaPlayer(duration_seconds=10.0)
         self.video = FakeMediaPlayer(duration_seconds=30.0)
@@ -74,8 +67,9 @@ class PlaybackControllerTest(unittest.TestCase):
         self.controller = PlaybackController(
             self.app,
             audio=self.audio,
-            timer=self.timer,
             video_factory=lambda _wid: self.video,
+            can_embed=lambda: False,
+            timer=self.timer,
             clock=self.clock.monotonic,
             schedule=self.scheduled.append,
             display_count=lambda: 1,

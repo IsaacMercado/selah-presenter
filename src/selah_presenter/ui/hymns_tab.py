@@ -2,26 +2,21 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 import wx
 
 from ..hymn_timing import slide_index
 from ..models import Hymn
 from ..playlist import hymn_item
-from .playback import MediaKind
+from ..playback import MediaKind, PlaybackState
+from .contexts import HymnsContext
 from .slide_panel import SlidePanel
-
-if TYPE_CHECKING:
-    from .main_frame import MainFrame
-    from .playback import PlaybackState
 
 
 class HymnsTab(wx.Panel):
-    def __init__(self, parent: wx.Window, app: MainFrame) -> None:
+    def __init__(self, parent: wx.Window, context: HymnsContext) -> None:
         super().__init__(parent)
-        self.app = app
-        self.library = app.library
+        self.ctx = context
+        self.library = context.library
         self.visible: list[Hymn] = []
         self.current: Hymn | None = None
         self.current_slide = -1
@@ -31,7 +26,7 @@ class HymnsTab(wx.Panel):
 
         self._build_ui()
         self._populate("")
-        app.controller.add_listener(self.on_playback_state)
+        context.controller.add_listener(self.on_playback_state)
 
     # ---- Interfaz -----------------------------------
 
@@ -125,7 +120,7 @@ class HymnsTab(wx.Panel):
         self.current = None
         self.current_slide = -1
         self.preview.set_image(None)
-        self.app.SetTitle("Selah Presenter")
+        self.ctx.set_title("Selah Presenter")
 
     def _selected_hymn(self) -> Hymn | None:
         selection = self.listbox.GetSelection()
@@ -149,8 +144,8 @@ class HymnsTab(wx.Panel):
     def _load_hymn(self, hymn: Hymn) -> None:
         self.current = hymn
         self.current_slide = -1
-        self.app.SetTitle(f"Selah Presenter — {hymn.label}")
-        self.app.show_status(hymn.label)
+        self.ctx.set_title(f"Selah Presenter — {hymn.label}")
+        self.ctx.show_status(hymn.label)
         self._show_slide(0)
 
     def _show_slide(self, index: int) -> None:
@@ -163,7 +158,7 @@ class HymnsTab(wx.Panel):
         self.current_slide = index
 
         if not slide.image.exists():
-            self.app.show_status(f"Diapositiva no encontrada: {slide.image}")
+            self.ctx.show_status(f"Diapositiva no encontrada: {slide.image}")
             self.preview.set_image(None)
             return
 
@@ -171,15 +166,15 @@ class HymnsTab(wx.Panel):
 
     def _project(self, *, record: bool = True) -> None:
         if self.current is None or self.current_slide < 0:
-            self.app.show_status("Selecciona un himno primero")
+            self.ctx.show_status("Selecciona un himno primero")
             return
         slide = self.current.slides[self.current_slide]
         if not slide.image.exists():
-            self.app.show_status(f"Diapositiva no encontrada: {slide.image}")
+            self.ctx.show_status(f"Diapositiva no encontrada: {slide.image}")
             return
         if record:
-            self.app.record_item(hymn_item(self.current))
-        self.app.project_slide(str(slide.image))
+            self.ctx.record_item(hymn_item(self.current))
+        self.ctx.project_slide(str(slide.image))
         self._projecting = True
 
     # ---- Reproducción -------------------------------
@@ -193,13 +188,13 @@ class HymnsTab(wx.Panel):
 
         audio = hymn.audio
         if audio is None or not audio.exists():
-            self.app.show_status(f"Audio no encontrado: {audio}")
+            self.ctx.show_status(f"Audio no encontrado: {audio}")
             self._sync = None
             return
 
         self._sync = hymn
         self._sync_slide = self.current_slide
-        started = self.app.controller.play_audio(
+        started = self.ctx.controller.play_audio(
             str(audio),
             title=hymn.label,
             on_finished=lambda hymn=hymn: self._auto_next_from(hymn),
@@ -213,17 +208,17 @@ class HymnsTab(wx.Panel):
         hymn = self.current or self._selected_hymn()
         if hymn is None:
             if not self.visible:
-                self.app.show_status("No hay himnos que coincidan")
+                self.ctx.show_status("No hay himnos que coincidan")
                 return
             hymn = self.visible[0]
-        self.app.play_hymn(hymn, project=self._projecting)
+        self.ctx.play_hymn(hymn, project=self._projecting)
 
     def _auto_next_from(self, hymn: Hymn) -> None:
         if hymn not in self.visible:
             return
         index = self.visible.index(hymn)
         if index + 1 < len(self.visible):
-            self.app.play_hymn(self.visible[index + 1], project=self._projecting)
+            self.ctx.play_hymn(self.visible[index + 1], project=self._projecting)
 
     def _navigation_hymn(self) -> Hymn | None:
         return self._sync or self.current
@@ -238,7 +233,7 @@ class HymnsTab(wx.Panel):
         )
         if index is None or index == 0:
             return
-        self.app.play_hymn(self.visible[index - 1], project=self._projecting)
+        self.ctx.play_hymn(self.visible[index - 1], project=self._projecting)
 
     def _next_hymn(self) -> None:
         hymn = self._navigation_hymn()
@@ -250,7 +245,7 @@ class HymnsTab(wx.Panel):
         )
         if index is None or index + 1 >= len(self.visible):
             return
-        self.app.play_hymn(self.visible[index + 1], project=self._projecting)
+        self.ctx.play_hymn(self.visible[index + 1], project=self._projecting)
 
     # ---- Estado del reproductor ---------------------
 
@@ -271,14 +266,14 @@ class HymnsTab(wx.Panel):
         self._sync_slide = index
         slide = hymn.slides[index]
         if not slide.image.exists():
-            self.app.show_status(f"Diapositiva no encontrada: {slide.image}")
+            self.ctx.show_status(f"Diapositiva no encontrada: {slide.image}")
             return
 
         if self.current is hymn:
             self.current_slide = index
             self.preview.load_image(str(slide.image))
-        if self.app.is_showing_slides():
-            self.app.project_slide(str(slide.image))
+        if self.ctx.is_showing_slides():
+            self.ctx.project_slide(str(slide.image))
 
     # ---- Atajos -------------------------------------
 
@@ -288,7 +283,7 @@ class HymnsTab(wx.Panel):
             event.Skip()
             return
         if key == wx.WXK_SPACE:
-            self.app.controller.toggle_pause()
+            self.ctx.controller.toggle_pause()
         elif key == wx.WXK_LEFT:
             self._prev_hymn()
         elif key == wx.WXK_RIGHT:
@@ -296,6 +291,6 @@ class HymnsTab(wx.Panel):
         elif key in (ord("P"), ord("p")):
             self._project()
         elif key == wx.WXK_ESCAPE:
-            self.app.controller.stop(message="Detenido")
+            self.ctx.controller.stop(message="Detenido")
         else:
             event.Skip()

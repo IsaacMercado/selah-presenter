@@ -10,6 +10,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from .errors import AppError
 from .storage import StorageError, atomic_write_bytes, atomic_write_json
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,7 @@ _STRONG_RE = re.compile(r"<S>.*?</S>", re.DOTALL)
 _TAG_RE = re.compile(r"<[^>]+>")
 
 
-class BibleError(Exception):
+class BibleError(AppError):
     """Error de gestión de una versión bíblica."""
 
 

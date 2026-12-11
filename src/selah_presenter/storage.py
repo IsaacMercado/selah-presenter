@@ -10,8 +10,10 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from .errors import AppError
 
-class StorageError(Exception):
+
+class StorageError(AppError):
     """Error al publicar un archivo de forma segura."""
 
 

@@ -10,12 +10,14 @@ from unittest.mock import patch
 
 from selah_presenter.models import Hymn, Slide
 from selah_presenter.playlist import (
+    HistoryStore,
     ItemKind,
     PlaylistError,
     PlaylistItem,
     PlaylistStore,
     hymn_item,
     read_items,
+    write_items,
 )
 from tests.fixtures import write_history_fixture
 
@@ -43,6 +45,19 @@ class PlaylistItemTest(unittest.TestCase):
             kind=ItemKind.YOUTUBE, title="A", ref="https://youtu.be/x"
         )
         self.assertTrue(youtube.key.startswith("youtube:"))
+
+    def test_youtube_key_is_canonical_across_urls(self) -> None:
+        short = PlaylistItem(
+            kind=ItemKind.YOUTUBE,
+            title="A",
+            ref="https://youtu.be/dQw4w9WgXcQ?t=10",
+        )
+        watch = PlaylistItem(
+            kind=ItemKind.YOUTUBE,
+            title="B",
+            ref="https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        )
+        self.assertEqual(short.key, watch.key)
 
     def test_playable_kinds(self) -> None:
         self.assertTrue(PlaylistItem(ItemKind.HYMN, "1").can_play)
@@ -183,8 +198,6 @@ class PlaylistStoreTest(unittest.TestCase):
 
     def test_load_from_replaces_and_saves(self) -> None:
         other = Path(self._temp.name) / "lista.json"
-        from selah_presenter.playlist import write_items
-
         write_items(other, [text_item("Guardado")])
         store = PlaylistStore(self.path)
         store.add(text_item("Actual"))
@@ -299,6 +312,39 @@ class PlaylistStoreTest(unittest.TestCase):
         )
         items = read_items(self.path)
         self.assertEqual(items[0].title, "Suelto")
+
+    def test_v1_youtube_refs_are_canonicalized(self) -> None:
+        self.path.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "items": [
+                        {
+                            "kind": "youtube",
+                            "title": "Video",
+                            "ref": "https://youtu.be/dQw4w9WgXcQ?t=10",
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        item = read_items(self.path)[0]
+        self.assertEqual(
+            item.ref,
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        )
+
+    def test_writes_current_schema_version(self) -> None:
+        write_items(self.path, [text_item("A")])
+        raw = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(raw["version"], 2)
+
+    def test_history_store_is_mru(self) -> None:
+        store = HistoryStore(self.path)
+        store.add(text_item("A"))
+        store.add(text_item("B"))
+        self.assertEqual([item.title for item in store], ["B", "A"])
 
 
 if __name__ == "__main__":

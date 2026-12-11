@@ -272,7 +272,7 @@ Si la app usa otro árbol de datos:
 ```
 
 La app consulta la posición del reproductor cada `TICK_MS` (50 ms en
-`ui/playback.py`). Si se sube ese valor, la letra vuelve a entrar tarde aunque
+`playback.py`). Si se sube ese valor, la letra vuelve a entrar tarde aunque
 los tiempos del XML sean exactos.
 
 ## Uso
