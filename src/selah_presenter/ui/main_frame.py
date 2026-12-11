@@ -8,13 +8,16 @@ import queue
 import wx
 
 from ..app_controller import AppController
+from ..backgrounds.settings import BackgroundSettings
 from ..errors import AppError
 from ..library import HymnLibrary
 from ..paths import AppPaths
 from ..playlist import HistoryStore
 from ..service_plan import ServicePlan
 from ..tasks import TaskManager
+from .backgrounds_tab import BackgroundsTab
 from .contexts import (
+    BackgroundsContext,
     HistoryContext,
     HymnsContext,
     QuotesContext,
@@ -33,6 +36,7 @@ from .videos_tab import VideosTab
 HYMNS_PAGE = 0
 QUOTES_PAGE = 1
 VIDEOS_PAGE = 2
+BACKGROUNDS_PAGE = 4
 
 HISTORY_WIDTH = 380
 
@@ -71,6 +75,11 @@ class MainFrame(wx.Frame):
         self.service_plan = ServicePlan()
         self.service_plan_warning: str | None = None
         self._prepare_service_plan()
+        self.background_settings = BackgroundSettings(
+            self.paths.config_dir / "background_settings.json"
+        )
+        self.background_settings_warning: str | None = None
+        self._prepare_background_settings()
 
         self.splitter = wx.SplitterWindow(self, style=wx.SP_LIVE_UPDATE)
         self.splitter.SetMinimumPaneSize(320)
@@ -94,6 +103,7 @@ class MainFrame(wx.Frame):
                 tasks=self.tasks,
                 app=self.app_controller,
                 show_status=self.show_status,
+                default_background=lambda: self.background_settings.current,
             ),
         )
         self.videos_tab = VideosTab(
@@ -115,10 +125,22 @@ class MainFrame(wx.Frame):
                 user_data_dir=self.paths.user_data_dir,
             ),
         )
+        self.backgrounds_tab = BackgroundsTab(
+            self.notebook,
+            BackgroundsContext(
+                backgrounds_dir=self.paths.backgrounds_dir,
+                legacy_backgrounds_dir=self.paths.legacy_data_dir / "backgrounds",
+                cache_dir=self.paths.cache_dir,
+                settings=self.background_settings,
+                tasks=self.tasks,
+                show_status=self.show_status,
+            ),
+        )
         self.notebook.AddPage(self.hymns_tab, " Himnos ")
         self.notebook.AddPage(self.quotes_tab, " Citas ")
         self.notebook.AddPage(self.videos_tab, " Videos ")
         self.notebook.AddPage(self.service_tab, " Servicio ")
+        self.notebook.AddPage(self.backgrounds_tab, " Fondos ")
 
         self.history_panel = HistoryPanel(
             self.splitter,
@@ -142,6 +164,7 @@ class MainFrame(wx.Frame):
 
         self.Bind(wx.EVT_CHAR_HOOK, self._on_char_hook)
         self.Bind(wx.EVT_CLOSE, self._on_close)
+        self.notebook.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self._on_page_changed)
 
         self._instance_timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, self._drain_instance_inbox, self._instance_timer)
@@ -158,6 +181,7 @@ class MainFrame(wx.Frame):
             for warning in (
                 self.history.load_warning,
                 self.service_plan_warning,
+                self.background_settings_warning,
                 self.quotes_tab.store.load_warning,
                 *self.quotes_tab.manager.load_warnings,
             )
@@ -199,6 +223,15 @@ class MainFrame(wx.Frame):
         except AppError as exc:
             self.service_plan_warning = f"No se pudo leer el plan de servicio: {exc}"
             logger.error(self.service_plan_warning)
+
+    def _prepare_background_settings(self) -> None:
+        try:
+            self.background_settings.load()
+        except AppError as exc:
+            self.background_settings_warning = (
+                f"No se pudo leer la preferencia de fondo: {exc}"
+            )
+            logger.error(self.background_settings_warning)
 
     # ---- Servicios compartidos -----------------------
 
@@ -269,8 +302,14 @@ class MainFrame(wx.Frame):
             return
         event.Skip()
 
+    def _on_page_changed(self, event: wx.BookCtrlEvent) -> None:
+        if event.GetSelection() == BACKGROUNDS_PAGE:
+            self.backgrounds_tab.activate()
+        event.Skip()
+
     def _on_close(self, _event: wx.CloseEvent) -> None:
         self._instance_timer.Stop()
+        self.backgrounds_tab.close()
         self.tasks.close()
         self.controller.close()
         self.quotes_tab.close()
