@@ -17,6 +17,7 @@ from selah_presenter.playlist import (
     PlaylistItem,
     write_items,
 )
+from selah_presenter.text_style import TextStyle
 from tests.fixtures import write_hymn_fixture
 
 
@@ -35,6 +36,7 @@ class FakeProjection:
     def __init__(self) -> None:
         self.slides: list[str] = []
         self.texts: list[tuple[str, str, str | None]] = []
+        self.styles: list[object] = []
 
     def show_slide(self, path: str) -> bool:
         self.slides.append(path)
@@ -46,8 +48,10 @@ class FakeProjection:
         body: str,
         *,
         background: str | None = None,
+        style: object = None,
     ) -> None:
         self.texts.append((title, body, background))
+        self.styles.append(style)
 
 
 class BrokenHistory(HistoryStore):
@@ -176,6 +180,20 @@ class AppControllerTest(unittest.TestCase):
             controller.play_hymn(hymn)
         self.assertEqual(self.started_hymns, [(hymn, False)])
         self.assertTrue(any("No se pudo guardar" in status for status in self.statuses))
+
+    def test_default_style_is_passed_to_projection(self) -> None:
+        style = TextStyle(title_size=99, color="#FFCC00")
+        controller = AppController(
+            library=self.library,
+            history=self.history,
+            transport=self.transport,
+            ensure_projection=lambda: self.projection,
+            start_hymn=lambda hymn, project: None,
+            start_video=lambda target, project, title: None,
+            default_style=lambda: style,
+        )
+        controller.show_text("Título", "Cuerpo")
+        self.assertEqual(self.projection.styles[-1], style)
 
 
 if __name__ == "__main__":

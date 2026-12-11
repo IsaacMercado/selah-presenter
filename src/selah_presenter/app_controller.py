@@ -22,6 +22,7 @@ from .playlist import (
     PlaylistItem,
     hymn_item,
 )
+from .text_style import TextStyle
 from .youtube import video_id_from_url
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,7 @@ class AppController:
         on_history_changed: Callable[[], None] | None = None,
         on_status: Callable[[str], None] | None = None,
         on_activate: Callable[[], None] | None = None,
+        default_style: Callable[[], TextStyle] | None = None,
     ) -> None:
         self.library = library
         self.history = history
@@ -62,6 +64,7 @@ class AppController:
         self._on_history_changed = on_history_changed or (lambda: None)
         self._on_status = on_status or (lambda _text: None)
         self._on_activate = on_activate or (lambda: None)
+        self._default_style = default_style
 
     # ---- Historial ----------------------------------
 
@@ -110,7 +113,10 @@ class AppController:
         kind: ItemKind = ItemKind.VERSE,
         subtitle: str = "",
         background: str = "",
+        style: TextStyle | None = None,
     ) -> None:
+        if style is None and self._default_style is not None:
+            style = self._default_style()
         self.record_item(
             PlaylistItem(
                 kind=kind,
@@ -120,7 +126,7 @@ class AppController:
                 background=background,
             )
         )
-        self.project_text(title, body, background=background)
+        self.project_text(title, body, background=background, style=style)
 
     # ---- Proyección --------------------------------
 
@@ -136,6 +142,7 @@ class AppController:
         body: str,
         *,
         background: str = "",
+        style: TextStyle | None = None,
     ) -> None:
         if self.transport.media is not MediaKind.NONE:
             self.transport.stop()
@@ -143,6 +150,7 @@ class AppController:
             title,
             body,
             background=background or None,
+            style=style,
         )
 
     # ---- Historial ----------------------------------

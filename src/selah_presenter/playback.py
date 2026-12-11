@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 
+from .text_style import TextStyle
+
 logger = logging.getLogger(__name__)
 
 # 50 ms: la diapositiva cambia como máximo 50 ms después del tiempo del XML.
@@ -136,6 +138,7 @@ class ProjectionPort(Protocol):
         body: str,
         *,
         background: str | None = None,
+        style: TextStyle | None = None,
     ) -> None: ...
 
     def clear(self) -> None: ...

@@ -21,7 +21,7 @@ class ProjectionGuiTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         import wx
 
-        cls.app = wx.App(False)
+        cls.app = wx.GetApp() or wx.App(False)
         from selah_presenter.ui.projection import ProjectionFrame
 
         cls.frame_class = ProjectionFrame
@@ -56,6 +56,34 @@ class ProjectionGuiTest(unittest.TestCase):
         self.assertIs(self.frame.mode, StageMode.TEXT)
         self.assertTrue(self.frame.text_panel.IsShown())
         self.assertFalse(self.frame.video_panel.IsShown())
+
+    def test_image_background_and_text_style(self) -> None:
+        import wx
+
+        from selah_presenter.text_style import TextStyle
+        from selah_presenter.ui.projection import StageMode
+
+        image_path = Path(self.temp.name) / "fondo.png"
+        image = wx.Image(320, 180)
+        image.SetRGB(wx.Rect(0, 0, 320, 180), 10, 20, 30)
+        image.SaveFile(str(image_path), wx.BITMAP_TYPE_PNG)
+        style = TextStyle(
+            font_family="Georgia",
+            title_size=96,
+            body_size=48,
+            color="#FFCC00",
+            alignment="left",
+            shadow=4,
+        )
+        self.frame.show_text(
+            "Título",
+            "Cuerpo",
+            background=str(image_path),
+            style=style,
+        )
+        self.assertIs(self.frame.mode, StageMode.TEXT)
+        self.assertIs(self.frame.text_panel._style, style)
+        self.assertIsNotNone(self.frame.text_panel._background)
 
 
 if __name__ == "__main__":

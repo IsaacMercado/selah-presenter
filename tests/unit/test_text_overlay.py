@@ -11,6 +11,7 @@ from selah_presenter.ui.text_overlay import (
     unique_overlay_path,
     write_ass,
 )
+from selah_presenter.text_style import TextStyle
 
 
 def _dialogue(ass: str) -> str:
@@ -68,6 +69,32 @@ class AssTest(unittest.TestCase):
         self.assertNotEqual(first, second)
         self.assertEqual(first.suffix, ".ass")
         self.assertEqual(first.parent, base.parent)
+
+    def test_custom_style_is_reflected(self) -> None:
+        style = TextStyle(
+            font_family="Georgia",
+            title_size=100,
+            body_size=44,
+            color="#FF8800",
+            title_bold=False,
+            body_bold=True,
+            italic=True,
+            alignment="right",
+            outline=5,
+            shadow=1,
+            margin_h=10,
+            margin_v=12,
+        )
+        ass = build_ass("Título", "Cuerpo", 1920, 1080, style)
+        style_line = next(
+            line for line in ass.splitlines() if line.startswith("Style: Letra")
+        )
+        dialogue = _dialogue(ass)
+        self.assertIn("Georgia", style_line)
+        self.assertIn("&H000088FF", style_line)
+        self.assertIn(",6,", style_line)
+        self.assertIn(r"\b0\fs100", dialogue)
+        self.assertIn(r"\b1\fs44", dialogue)
 
 
 if __name__ == "__main__":

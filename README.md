@@ -13,7 +13,8 @@ derecha:
 - **Videos**: búsqueda en YouTube con miniatura, título, canal y duración,
   además de URL directa y archivos locales.
 - **Servicio**: plan ordenado con duplicados y notas, guardable como JSON.
-- **Fondos**: galería, vista previa y generador de fondos para textos.
+- **Letras**: editor de tipografía, color, sombra, márgenes y fondo para los
+  textos proyectados.
 - **Derecha**: historial de todo lo mostrado (himnos, versículos, textos,
   videos y YouTube) y el panel de transporte. No cambia al pasar de pestaña.
 
@@ -162,25 +163,26 @@ los módulos MyBible y el JSON numeran distinto. La lógica está en
 `src/selah_presenter/bible_navigation.py` y la interfaz en
 `src/selah_presenter/ui/quotes_tab.py`.
 
-## Editor de fondos
+## Editor de letras
 
-La pestaña **Fondos** lista los videos e imágenes del directorio de datos del
-usuario y los fondos incluidos en `data/backgrounds/`. Las imágenes se
-previsualizan directamente; de los videos se extrae un frame con ffmpeg y se
-cachea.
+La pestaña **Letras** ajusta el texto proyectado: fuente, tamaño de título y
+cuerpo, color, negrita, cursiva, alineación, contorno, sombra y márgenes. El
+texto de muestra y la vista previa usan el fondo seleccionado. El estilo se
+guarda en `text_style.json` y se aplica a las proyecciones nuevas y al replay
+desde el historial.
 
-- **Usar para textos** guarda el fondo predeterminado que usa la pestaña Citas al
-  proyectar versículos, capítulos y citas guardadas. **Quitar fondo** lo
-  desactiva.
-- El generador permite elegir escena, paleta, tamaño, FPS, semilla, fase y
-  duración. **Vista previa** produce un PNG temporal y **Generar video** crea un
-  MP4 en el directorio de fondos del usuario.
+- La galería lista videos e imágenes del directorio de datos del usuario y de
+  `data/backgrounds/`. **Usar fondo** guarda el fondo para textos; **Quitar** lo
+  desactiva; **Elegir imagen…** copia una imagen al directorio de fondos.
+- **Generar fondo…** abre una ventana aparte con escena, paleta, tamaño, FPS,
+  semilla, fase y duración. **Vista previa** produce un PNG temporal y
+  **Generar video** crea un MP4 que se agrega y activa en el editor.
 - La generación corre en segundo plano y se cancela al cerrar la aplicación.
   Requiere `moderngl`/`numpy` del grupo `dev` (`./scripts/uv sync`) y `ffmpeg`.
   La galería y la vista previa de imágenes funcionan sin ese grupo; la vista
   previa de videos solo necesita `ffmpeg`.
 
-Especificación: `docs/backgrounds-editor.md`.
+Especificaciones: `docs/lyrics-editor.md` y `docs/background-generator.md`.
 
 ## Datos
 
@@ -435,8 +437,9 @@ evitando una instalación silenciosa a medias.
 ## Fondos animados
 
 Generador de videos de fondo en bucle para proyectar letras y textos detrás
-(`src/selah_presenter/backgrounds/`). Renderiza con **moderngl** (OpenGL
-headless, sin ventana) y codifica con **ffmpeg**; requiere el grupo `dev`.
+(`src/selah_presenter/backgrounds/`). También se abre desde **Letras → Generar
+fondo…**. Renderiza con **moderngl** (OpenGL headless, sin ventana) y codifica
+con **ffmpeg**; requiere el grupo `dev`.
 
 ```bash
 ./scripts/uv run python -m selah_presenter.backgrounds list

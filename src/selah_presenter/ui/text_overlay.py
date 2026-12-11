@@ -10,7 +10,8 @@ import os
 import uuid
 from pathlib import Path
 
-ASS_FONT = "DejaVu Sans"
+from ..text_style import TextStyle
+
 EVENT_END = "9:59:59.99"
 
 
@@ -26,25 +27,36 @@ def _escape(text: str) -> str:
     )
 
 
-def build_ass(title: str, body: str, width: int, height: int) -> str:
+def build_ass(
+    title: str,
+    body: str,
+    width: int,
+    height: int,
+    style: TextStyle | None = None,
+) -> str:
+    style = style or TextStyle()
+    style.validate()
     title = _escape(title or "")
     body = _escape(body or "")
     if not title and not body:
         raise ValueError("el texto está vacío")
 
-    title_size = max(24, round(height * 0.076))
-    body_size = max(18, round(height * 0.054))
-    margin_h = max(20, round(width * 0.08))
-    margin_v = max(20, round(height * 0.07))
-    outline = max(2, round(height * 0.003))
-    shadow = max(1, round(height * 0.002))
+    title_size = style.scaled_title_size(height)
+    body_size = style.scaled_body_size(height)
+    margin_h = max(10, round(width * style.margin_h / 100))
+    margin_v = max(10, round(height * style.margin_v / 100))
+    outline = style.scaled_outline(height)
+    shadow = style.scaled_shadow(height)
+    primary = style.ass_color()
+    italic = -1 if style.italic else 0
 
     lines: list[str] = []
     if title:
-        lines.append(rf"{{\b1\fs{title_size}}}{title}")
+        bold = 1 if style.title_bold else 0
+        lines.append(rf"{{\b{bold}\fs{title_size}}}{title}")
     if body:
-        weight = r"\b0" if title else ""
-        lines.append(rf"{{\fs{body_size}{weight}}}{body}")
+        bold = 1 if style.body_bold else 0
+        lines.append(rf"{{\b{bold}\fs{body_size}}}{body}")
     text = r"\N\N".join(lines)
 
     return "\n".join(
@@ -64,9 +76,10 @@ def build_ass(title: str, body: str, width: int, height: int) -> str:
                 "Alignment, MarginL, MarginR, MarginV, Encoding"
             ),
             (
-                f"Style: Letra,{ASS_FONT},{body_size},&H00FFFFFF,&H00FFFFFF,"
-                f"&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,{outline},{shadow},"
-                f"5,{margin_h},{margin_h},{margin_v},1"
+                f"Style: Letra,{style.font_family},{body_size},{primary},{primary},"
+                f"&H00000000,&H64000000,0,{italic},0,0,100,100,0,0,1,{outline},"
+                f"{shadow},{style.ass_alignment()},{margin_h},{margin_h},"
+                f"{margin_v},1"
             ),
             "",
             "[Events]",
@@ -91,8 +104,12 @@ def write_ass(
     body: str,
     width: int,
     height: int,
+    style: TextStyle | None = None,
 ) -> Path:
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(build_ass(title, body, width, height), encoding="utf-8")
+    destination.write_text(
+        build_ass(title, body, width, height, style),
+        encoding="utf-8",
+    )
     return destination

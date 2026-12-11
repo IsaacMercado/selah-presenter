@@ -24,6 +24,7 @@ import wx
 
 from ..paths import AppPaths
 from ..player import MPVVideo, can_embed
+from ..text_style import TextStyle
 from .slide_panel import SlidePanel
 from .text_overlay import unique_overlay_path, write_ass
 from .text_panel import TextPanel
@@ -169,13 +170,29 @@ class ProjectionFrame(wx.Frame):
         body: str,
         *,
         background: str | None = None,
+        style: TextStyle | None = None,
     ) -> None:
         self._stop_player()
+        style = style or TextStyle()
 
-        if background and self._play_text_background(background, title, body):
-            return
+        if background:
+            suffix = Path(background).suffix.lower()
+            if suffix in (".png", ".jpg", ".jpeg"):
+                image = wx.Image(background, wx.BITMAP_TYPE_ANY)
+                if image.IsOk():
+                    self._mode = StageMode.TEXT
+                    self.text_panel.set_style(style)
+                    self.text_panel.set_background_image(image)
+                    self.text_panel.set_text(title, body)
+                    self._show_only(self.text_panel)
+                    self._present()
+                    return
+            elif self._play_text_background(background, title, body, style):
+                return
 
         self._mode = StageMode.TEXT
+        self.text_panel.set_style(style)
+        self.text_panel.set_background_image(None)
         self.text_panel.set_text(title, body)
         self._show_only(self.text_panel)
         self._present()
@@ -205,6 +222,7 @@ class ProjectionFrame(wx.Frame):
         self.stop_video(notify=True)
         self._mode = StageMode.HIDDEN
         self.image_panel.set_image(None)
+        self.text_panel.set_background_image(None)
         self.text_panel.set_text("", "")
         self._show_only(None)
         self.Hide()
@@ -219,7 +237,13 @@ class ProjectionFrame(wx.Frame):
 
     # ---- Internos -----------------------------------
 
-    def _play_text_background(self, video: str, title: str, body: str) -> bool:
+    def _play_text_background(
+        self,
+        video: str,
+        title: str,
+        body: str,
+        style: TextStyle,
+    ) -> bool:
         player = self.ensure_player()
         if player is None:
             return False
@@ -228,8 +252,15 @@ class ProjectionFrame(wx.Frame):
         width, height = BACKGROUND_VIDEO_SIZE
 
         try:
-            overlay = write_ass(self._overlay_path, title, body, width, height)
-        except OSError as exc:
+            overlay = write_ass(
+                self._overlay_path,
+                title,
+                body,
+                width,
+                height,
+                style,
+            )
+        except (OSError, ValueError) as exc:
             logger.error("No se pudo generar el texto ASS: %s", exc)
             return False
 
