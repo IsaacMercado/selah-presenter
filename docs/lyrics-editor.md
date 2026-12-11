@@ -1,0 +1,79 @@
+# Editor de letras — especificación 10.3
+
+Estado: implementado en la fase 10.
+
+## Objetivo
+
+Permitir ajustar el aspecto del texto que se proyecta —tipografía, tamaño,
+color, negrita, cursiva, alineación, contorno, sombra y márgenes— y elegir el
+fondo entre los videos/imágenes existentes o una imagen propia.
+
+El generador de fondos deja de ser una pestaña y pasa a ser una **ventana
+secundaria** abierta con **Generar fondo…** desde este editor.
+
+## Interfaz
+
+Pestaña **Letras**:
+
+- **Estilo del texto**:
+  - fuente del sistema;
+  - tamaño del título y del cuerpo;
+  - color;
+  - negrita para título y cuerpo, cursiva;
+  - alineación izquierda/centro/derecha;
+  - contorno y sombra;
+  - márgenes horizontal y vertical en porcentaje;
+  - **Guardar estilo** y **Restablecer**.
+- **Texto de muestra**: título y cuerpo editables para ver el resultado.
+- **Fondo**:
+  - galería de videos e imágenes del directorio del usuario y del checkout;
+  - **Usar fondo**, **Quitar**, **Elegir imagen…** y **Generar fondo…**.
+- **Vista previa** con el fondo seleccionado y el estilo actual.
+
+El estilo se guarda automáticamente con un pequeño retardo para no escribir en
+cada pulsación. Las proyecciones nuevas usan el estilo guardado.
+
+## Persistencia
+
+- Estilo: `config_dir/text_style.json`.
+- Fondo: `config_dir/background_settings.json`.
+- Una imagen elegida con el selector se copia al directorio de fondos del
+  usuario para que siga disponible.
+- Un archivo de estilo corrupto se informa al arrancar y se usa el estilo por
+  defecto sin sobrescribirlo.
+
+## Cómo se aplica
+
+- Texto sin fondo o con imagen: `TextPanel` dibuja el fondo y el texto con el
+  estilo.
+- Texto sobre video: `build_ass` genera el subtítulo con la misma fuente,
+  tamaños, color, alineación, contorno y sombra.
+- `AppController` recibe un proveedor de estilo y lo aplica a cualquier texto
+  proyectado, incluido el replay desde el historial.
+
+## Generador de fondos
+
+El botón **Generar fondo…** abre `BackgroundGeneratorDialog`. Ver
+`docs/background-generator.md`. El video generado se agrega al fondo del usuario
+y queda seleccionado/activo al cerrar la ventana.
+
+## Fuera de alcance
+
+- Edición de texto enriquecido por palabra.
+- Diferentes estilos por elemento del historial.
+- Animaciones de entrada/salida del texto.
+- Recorte o retoque de videos existentes.
+
+## Criterios de aceptación
+
+- [x] Cambiar fuente, tamaños, color, negrita, cursiva, alineación, contorno,
+      sombra y márgenes actualiza la vista previa.
+- [x] El estilo se persiste y se aplica a las proyecciones nuevas y al replay.
+- [x] Se puede elegir un fondo de la galería o una imagen propia.
+- [x] La imagen elegida se copia al directorio de fondos.
+- [x] **Generar fondo…** abre una ventana separada y el resultado se activa.
+- [x] Texto con imagen usa `TextPanel`; texto con video usa ASS con el estilo.
+- [x] Estilo/fondo corruptos se informan sin romper el arranque.
+- [x] El modelo de estilo y ASS se prueban sin wx.
+- [x] La pestaña, la vista previa y la ventana de generación se prueban con
+      `SELAH_PRESENTER_GUI_TESTS=1` y `xvfb-run`.

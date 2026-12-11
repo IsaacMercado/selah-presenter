@@ -515,44 +515,51 @@ Evidencia:
   cuadrícula de libros, capítulos, lista de versículos y vista previa.
 - 3 pruebas unitarias de agrupación y 2 pruebas GUI de navegación/proyección.
 
-### 10.3 Editor de fondos
+### 10.3 Editor de letras y generador de fondos
 
 **Estado:** completada.
 
-Especificación y criterios: `docs/backgrounds-editor.md`.
+Especificaciones y criterios: `docs/lyrics-editor.md` y
+`docs/background-generator.md`.
 
+- [x] Fuente, tamaños de título/cuerpo, color, negrita, cursiva y alineación.
+- [x] Contorno, sombra y márgenes horizontal/vertical.
+- [x] Vista previa con texto de muestra y fondo seleccionado.
 - [x] Galería de fondos del usuario y del checkout, sin duplicados.
-- [x] Vista previa de imágenes y de un frame de video con caché.
+- [x] Elegir una imagen y copiarla al directorio de fondos.
 - [x] Fondo predeterminado para textos, persistido en configuración.
-- [x] Generador con escena, paleta, tamaño, FPS, semilla, fase y duración.
-- [x] Vista previa PNG y generación MP4 en segundo plano.
-- [x] El fondo configurado se pasa al proyectar textos.
-- [x] Preferencia corrupta informada sin romper el arranque.
-- [x] Descubrimiento/preferencia sin wx y galería con `xvfb-run`.
+- [x] Estilo persistido y aplicado a proyecciones nuevas y replay.
+- [x] Generador de fondos como ventana secundaria desde **Generar fondo…**.
+- [x] Texto con imagen usa `TextPanel`; texto con video usa ASS con el estilo.
+- [x] Archivos de estilo/fondo corruptos informados sin romper el arranque.
 
 Evidencia:
 
-- `src/selah_presenter/paths.py` añade `backgrounds_dir` y lo crea en
-  `prepare()`.
-- `backgrounds/library.py`, `settings.py`, `preview.py` y `workflow.py`
-  concentran descubrimiento, preferencia, frames de vista previa y renderizado.
-- `src/selah_presenter/ui/backgrounds_tab.py` implementa la galería y el editor;
-  `QuotesTab` pasa el fondo configurado a `AppController.show_text`.
-- La generación usa `TaskManager` y se cancela al cerrar.
+- `src/selah_presenter/text_style.py` define el estilo y su almacén JSON;
+  `backgrounds/settings.py` conserva el fondo activo.
+- `ui/text_panel.py` dibuja fondo, tipografía, color, contorno, sombra,
+  alineación y márgenes; `ui/text_overlay.py` replica el estilo en ASS.
+- `ui/lyrics_tab.py` implementa el editor; `ui/backgrounds_dialog.py` es la
+  ventana separada del generador.
+- `AppController` recibe `default_style` y lo aplica a cualquier texto, incluido
+  el replay del historial.
+- 223 pruebas unitarias y 30 de integración (15 omitidas sin pantalla); con
+  `xvfb-run` pasan las 30.
+- Cobertura: **40 %**.
+- Commits: `9ec2302`, `5c13d01`.
 
 ### Estado de pruebas de la fase 10
 
-- 212 pruebas unitarias y 28 de integración (14 omitidas sin pantalla); con
-  `xvfb-run` pasan las 28.
+- 223 pruebas unitarias y 30 de integración; las GUI se ejecutan con
+  `SELAH_PRESENTER_GUI_TESTS=1` y `xvfb-run`.
 - Cobertura: **40 %**.
-- CI validada: `48890250170`.
-- Commits: `e955c15`, `a914715`.
+- CI pendiente de registrar.
 
 ### Otros candidatos
 
 - [ ] Preflight de archivos, Biblias, fondos, red y segunda pantalla.
 - [ ] Paginación real de textos largos.
-- [ ] Temas visuales para la proyección.
+- [ ] Presets de estilos de letras.
 - [ ] Búsqueda bíblica por texto y referencia directa.
 - [ ] Selección y recuperación de pantallas de proyección.
 - [ ] Exportación/importación de un paquete portable de servicio.
