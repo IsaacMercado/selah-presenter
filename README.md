@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/IsaacMercado/selah-presenter/actions/workflows/ci.yml/badge.svg)](https://github.com/IsaacMercado/selah-presenter/actions/workflows/ci.yml)
 
-**Selah Presenter** es una aplicación para iglesia en **wxPython** con tres
+**Selah Presenter** es una aplicación para iglesia en **wxPython** con cuatro
 pestañas a la izquierda y un panel fijo de historial y reproducción a la
 derecha:
 
@@ -12,6 +12,7 @@ derecha:
   versión y gestor para descargar Biblias de MyBible.
 - **Videos**: búsqueda en YouTube con miniatura, título, canal y duración,
   además de URL directa y archivos locales.
+- **Servicio**: plan ordenado con duplicados y notas, guardable como JSON.
 - **Derecha**: historial de todo lo mostrado (himnos, versículos, textos,
   videos y YouTube) y el panel de transporte. No cambia al pasar de pestaña.
 
@@ -103,10 +104,10 @@ partes:
 
 - **Historial**: cada vez que se muestra o reproduce algo se agrega arriba. Si
   se repite, se mueve al principio en lugar de duplicarse. Cada fila tiene la
-  miniatura, el tipo (himno, versículo, texto, video, YouTube) y tres botones:
-  **mostrar en pantalla y reproducir**, **solo reproducir** y **eliminar del
-  historial**. Arriba están **Abrir** (cargar una lista guardada), **Guardar**
-  (exportar el historial a JSON) y **Limpiar**.
+  miniatura, el tipo (himno, versículo, texto, video, YouTube) y cuatro botones:
+  **mostrar en pantalla y reproducir**, **solo reproducir**, **añadir al plan
+  de servicio** y **eliminar del historial**. Arriba están **Abrir** (cargar
+  una lista guardada), **Guardar** (exportar el historial a JSON) y **Limpiar**.
 - **Transporte**: anterior, reproducir/pausar, detener, siguiente, barra de
   posición, tiempo, volumen y calidad. Todas las pestañas usan este mismo
   panel; en ellas solo quedan los botones que *inician* la reproducción
@@ -124,6 +125,27 @@ El modelo es `PlaylistItem` (`src/selah_presenter/playlist.py`): `kind`
 `thumbnail`, `duration` y `background` (video de fondo opcional para textos).
 El mismo elemento sirve para el historial, para las listas guardadas y para
 reproducirlo de nuevo.
+
+## Plan de servicio
+
+La pestaña **Servicio** mantiene una lista ordenada para el culto, distinta del
+historial:
+
+- El botón **+** de cada fila del historial agrega ese elemento al final del
+  plan.
+- **Subir** y **Bajar** cambian el orden; **Duplicar** repite una entrada sin
+  moverla de sitio; **Nota…** agrega una indicación por entrada; **Eliminar** y
+  **Limpiar** quitan entradas.
+- **Proyectar** y **Reproducir** usan el mismo transporte y vuelven a registrar
+  el elemento en el historial.
+- **Guardar…** y **Abrir…** usan JSON. Si existe
+  `servicio.json` en el directorio de datos del usuario, se carga al arrancar y
+  los cambios posteriores se guardan automáticamente.
+
+El plan conserva duplicados y orden manual a propósito; no usa la semántica MRU
+del historial. El modelo está en
+`src/selah_presenter/service_plan.py` y la interfaz en
+`src/selah_presenter/ui/service_tab.py`.
 
 ## Datos
 

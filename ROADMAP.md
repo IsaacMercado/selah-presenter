@@ -32,7 +32,7 @@ Presenter*).
 | 7. Generador de fondos | Completada | Fase 1 |
 | 8. Arquitectura y testabilidad | Completada | Fase 4 |
 | 9. Rendimiento medido | Completada | Fases 3, 4 y 5 |
-| 10. Funciones de producto | Siguiente | Fase 8 |
+| 10. Funciones de producto | En curso | Fase 8 |
 
 ---
 
@@ -459,13 +459,41 @@ Criterio de salida:
 
 ## Fase 10 — Funciones de producto
 
-**Estado:** siguiente.
+**Estado:** en curso.
 
 **Objetivo:** ampliar la aplicación sobre una base estable.
 
-Candidatos:
+### 10.1 Plan de servicio separado del historial
 
-- [ ] Plan de servicio separado del historial: orden, duplicados y notas.
+**Estado:** completada.
+
+Especificación y criterios: `docs/service-plan.md`.
+
+- [x] Agregar desde el historial al final del plan.
+- [x] Subir, bajar y duplicar entradas.
+- [x] Nota por entrada y eliminación individual.
+- [x] Limpiar el plan con confirmación.
+- [x] Proyectar o reproducir una entrada.
+- [x] Guardar y abrir en JSON.
+- [x] Cargar y autoguardar `servicio.json` del directorio de datos.
+- [x] Manejar archivos inválidos sin reemplazar el plan en memoria.
+- [x] Pruebas del modelo sin wx y de la pestaña con `xvfb-run`.
+
+Evidencia:
+
+- `src/selah_presenter/service_plan.py` conserva orden, duplicados y notas;
+  `set_note`, `duplicate_at`, `save` y `load` tienen pruebas unitarias.
+- `src/selah_presenter/ui/service_tab.py` implementa la pestaña **Servicio**;
+  `HistoryPanel` añade el botón **+** para agregar al plan.
+- Si `servicio.json` existe al arrancar, se carga; si está corrupto, se informa
+  y no se sobrescribe. Los cambios posteriores se guardan automáticamente.
+- 197 pruebas unitarias y 22 de integración (9 omitidas sin pantalla); con
+  `xvfb-run` pasan las 22, incluidas las 4 del plan de servicio.
+- Cobertura: **42 %**.
+- Commit: `5b1fc37`.
+
+### Otros candidatos
+
 - [ ] Preflight de archivos, Biblias, fondos, red y segunda pantalla.
 - [ ] Paginación real de textos largos.
 - [ ] Selector visual de fondos y temas.
