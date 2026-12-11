@@ -120,6 +120,30 @@ class ThumbnailCacheTest(unittest.TestCase):
         self.tasks.complete_next()
         self.assertEqual(self.downloads, [source])
 
+    def test_memory_cache_respects_lru_limit(self) -> None:
+        cache = ThumbnailCache(
+            Path(self.temp.name),
+            tasks=self.tasks,  # type: ignore[arg-type]
+            loader=lambda path, _size: path.read_bytes(),
+            downloader=self._download,
+            max_memory_items=2,
+        )
+        sources: list[str] = []
+        for index in range(3):
+            path = Path(self.temp.name) / f"local-{index}.jpg"
+            path.write_bytes(f"imagen-{index}".encode())
+            source = str(path)
+            sources.append(source)
+            self.assertEqual(
+                cache.request(source, lambda _bitmap: None), path.read_bytes()
+            )
+
+        self.assertEqual(list(cache._memory), sources[1:])
+
+        # Volver a pedir la primera la reinserta y desplaza la segunda.
+        cache.request(sources[0], lambda _bitmap: None)
+        self.assertEqual(list(cache._memory), [sources[2], sources[0]])
+
     def test_disk_cache_respects_lru_limit(self) -> None:
         cache = ThumbnailCache(
             Path(self.temp.name),
