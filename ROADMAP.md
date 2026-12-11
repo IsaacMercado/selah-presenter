@@ -31,8 +31,8 @@ Presenter*).
 | 6. Rutas y empaquetado | Completada | Fase 2 |
 | 7. Generador de fondos | Completada | Fase 1 |
 | 8. Arquitectura y testabilidad | Completada | Fase 4 |
-| 9. Rendimiento medido | Siguiente | Fases 3, 4 y 5 |
-| 10. Funciones de producto | Pendiente | Fase 8 |
+| 9. Rendimiento medido | Completada | Fases 3, 4 y 5 |
+| 10. Funciones de producto | Siguiente | Fase 8 |
 
 ---
 
@@ -412,29 +412,53 @@ Criterio de salida:
 
 ## Fase 9 — Rendimiento medido
 
-**Estado:** siguiente.
+**Estado:** completada.
 
 **Objetivo:** mejorar fluidez sin optimizaciones especulativas.
 
 Tareas:
 
-- [ ] Medir arranque, cambio de pestaña, alta en historial, memoria y proyección.
-- [ ] Eliminar refrescos duplicados de `BibleManager`.
-- [ ] Actualizar el historial de forma incremental.
-- [ ] Cachear layout de texto por contenido y tamaño.
-- [ ] Evitar reescalado de alta calidad durante redimensionados interactivos.
-- [ ] Aplicar políticas LRU/TTL a miniaturas.
+- [x] Medir arranque, cambio de pestaña, alta en historial, memoria y proyección.
+- [x] Eliminar refrescos duplicados de `BibleManager`.
+- [x] Actualizar el historial de forma incremental.
+- [x] Cachear layout de texto por contenido y tamaño.
+- [x] Evitar reescalado de alta calidad durante redimensionados interactivos.
+- [x] Aplicar políticas LRU/TTL a miniaturas.
+
+Evidencia:
+
+- `scripts/benchmark.py` mide los flujos de la fase con `xvfb-run`; no se
+  ejecuta en CI para evitar falsos positivos por máquina.
+- El alta en un historial de 200 elementos bajó de **476 ms** a **14 ms**.
+  `HistoryPanel.sync()` aplica inserción, expulsión, movimiento o eliminación;
+  `ui/history_diff.py` decide el cambio y se prueba sin wx.
+- El layout de texto pasó de **226 ms por repintado** a **0.007 ms** con caché
+  por título, cuerpo, ancho y alto.
+- El escalado interactivo usa `IMAGE_QUALITY_NEAREST` y difiere la calidad alta
+  160 ms; además no repite trabajo si tamaño y calidad no cambiaron.
+- `QuotesTab` refresca las versiones una sola vez por cambio; se eliminó la
+  recarga posterior al cierre del diálogo y el refresco accidental del manager.
+- La caché de miniaturas conserva LRU en memoria (64 elementos en la prueba),
+  TTL de disco de 7 días y límite de archivos; se añadió la prueba de expulsión.
+- Arranque, cambio de pestaña, proyección y memoria se midieron sin regresiones
+  atribuibles: pico de arranque 14.42 MB, ciclo de pestañas ≈0.7 ms y ASS
+  <0.2 ms.
+- Detalle y tabla antes/después: `docs/performance.md`.
+- 193 pruebas unitarias y 17 de integración (4 omitidas sin pantalla); con
+  `xvfb-run` se ejecutan también las 3 pruebas GUI de rendimiento.
+- Cobertura: **43 %**.
+- Commit: pendiente.
 
 Criterio de salida:
 
-- [ ] Cada cambio tiene una medición antes y después.
-- [ ] No se migra a SQLite ni se indexan himnos sin evidencia de necesidad.
+- [x] Cada cambio tiene una medición antes y después.
+- [x] No se migra a SQLite ni se indexan himnos sin evidencia de necesidad.
 
 ---
 
 ## Fase 10 — Funciones de producto
 
-**Estado:** pendiente.
+**Estado:** siguiente.
 
 **Objetivo:** ampliar la aplicación sobre una base estable.
 
