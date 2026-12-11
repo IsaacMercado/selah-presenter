@@ -12,6 +12,7 @@ from ..models import Hymn
 from ..paths import AppPaths
 from ..playback import PlaybackController
 from ..playlist import HistoryStore, PlaylistItem
+from ..service_plan import ServicePlan
 from ..tasks import TaskManager
 from .thumbnails import ThumbnailCache
 
@@ -63,6 +64,18 @@ class HistoryContext:
     history: HistoryStore
     controller: PlaybackController
     thumbnails: ThumbnailCache
+    app: AppController
+    show_status: Callable[[str], None]
+    user_data_dir: Path
+    add_to_service: Callable[[PlaylistItem], None] | None = None
+
+    def replay_item(self, item: PlaylistItem, *, project: bool) -> None:
+        self.app.replay_item(item, project=project)
+
+
+@dataclass(frozen=True)
+class ServiceContext:
+    plan: ServicePlan
     app: AppController
     show_status: Callable[[str], None]
     user_data_dir: Path

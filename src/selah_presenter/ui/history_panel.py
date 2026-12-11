@@ -215,7 +215,7 @@ class HistoryPanel(wx.Panel):
     def _build_row(self, item: PlaylistItem) -> MediaRow:
         # Los refrescos destruyen las filas: se difieren para no borrar el
         # botón que está despachando el evento.
-        actions = (
+        actions: list[RowAction] = [
             RowAction(
                 "project",
                 "Mostrar en pantalla y reproducir"
@@ -229,17 +229,27 @@ class HistoryPanel(wx.Panel):
                 lambda: wx.CallAfter(self.ctx.replay_item, item, project=False),
                 enabled=item.can_play,
             ),
+        ]
+        if self.ctx.add_to_service is not None:
+            actions.append(
+                RowAction(
+                    "add",
+                    "Añadir al plan de servicio",
+                    lambda: wx.CallAfter(self.ctx.add_to_service, item),
+                )
+            )
+        actions.append(
             RowAction(
                 "trash",
                 "Eliminar del historial",
                 lambda: wx.CallAfter(self._remove, item),
-            ),
+            )
         )
         row = MediaRow(
             self.list_panel,
             title=item.title,
             subtitle=_subtitle(item),
-            actions=actions,
+            actions=tuple(actions),
             on_activate=lambda: wx.CallAfter(
                 self.ctx.replay_item, item, project=not item.can_play
             ),

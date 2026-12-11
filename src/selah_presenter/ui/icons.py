@@ -47,6 +47,18 @@ def _stop(gc: wx.GraphicsContext, s: float, color: wx.Colour, _bg: wx.Colour) ->
     gc.DrawRoundedRectangle(s * 0.27, s * 0.27, s * 0.46, s * 0.46, s * 0.06)
 
 
+def _add(gc: wx.GraphicsContext, s: float, color: wx.Colour, _bg: wx.Colour) -> None:
+    pen = _pen(color, s, 0.08)
+    pen.SetCap(wx.CAP_ROUND)
+    gc.SetPen(pen)
+    path = gc.CreatePath()
+    path.MoveToPoint(s * 0.5, s * 0.22)
+    path.AddLineToPoint(s * 0.5, s * 0.78)
+    path.MoveToPoint(s * 0.22, s * 0.5)
+    path.AddLineToPoint(s * 0.78, s * 0.5)
+    gc.StrokePath(path)
+
+
 def _skip(
     gc: wx.GraphicsContext, s: float, color: wx.Colour, _bg: wx.Colour, direction: float
 ) -> None:
@@ -174,6 +186,7 @@ _DRAWERS: dict[str, DrawFunction] = {
     "play": _play,
     "pause": _pause,
     "stop": _stop,
+    "add": _add,
     "prev": _prev,
     "next": _next,
     "volume": _volume,

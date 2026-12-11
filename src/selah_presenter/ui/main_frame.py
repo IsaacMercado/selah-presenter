@@ -8,14 +8,17 @@ import queue
 import wx
 
 from ..app_controller import AppController
+from ..errors import AppError
 from ..library import HymnLibrary
 from ..paths import AppPaths
 from ..playlist import HistoryStore
+from ..service_plan import ServicePlan
 from ..tasks import TaskManager
 from .contexts import (
     HistoryContext,
     HymnsContext,
     QuotesContext,
+    ServiceContext,
     VideosContext,
 )
 from .history_panel import HistoryPanel
@@ -23,6 +26,7 @@ from .hymns_tab import HymnsTab
 from .playback_wx import create_playback_controller
 from .projection import ProjectionFrame, StageMode
 from .quotes_tab import QuotesTab
+from .service_tab import ServiceTab
 from .thumbnails import ThumbnailCache
 from .videos_tab import VideosTab
 
@@ -64,6 +68,9 @@ class MainFrame(wx.Frame):
         self.app_controller = self._build_app_controller()
 
         self.CreateStatusBar()
+        self.service_plan = ServicePlan()
+        self.service_plan_warning: str | None = None
+        self._prepare_service_plan()
 
         self.splitter = wx.SplitterWindow(self, style=wx.SP_LIVE_UPDATE)
         self.splitter.SetMinimumPaneSize(320)
@@ -99,9 +106,19 @@ class MainFrame(wx.Frame):
                 show_status=self.show_status,
             ),
         )
+        self.service_tab = ServiceTab(
+            self.notebook,
+            ServiceContext(
+                plan=self.service_plan,
+                app=self.app_controller,
+                show_status=self.show_status,
+                user_data_dir=self.paths.user_data_dir,
+            ),
+        )
         self.notebook.AddPage(self.hymns_tab, " Himnos ")
         self.notebook.AddPage(self.quotes_tab, " Citas ")
         self.notebook.AddPage(self.videos_tab, " Videos ")
+        self.notebook.AddPage(self.service_tab, " Servicio ")
 
         self.history_panel = HistoryPanel(
             self.splitter,
@@ -112,6 +129,7 @@ class MainFrame(wx.Frame):
                 app=self.app_controller,
                 show_status=self.show_status,
                 user_data_dir=self.paths.user_data_dir,
+                add_to_service=self.service_tab.add_item,
             ),
         )
         sash = max(680, self.GetClientSize().width - HISTORY_WIDTH)
@@ -139,6 +157,7 @@ class MainFrame(wx.Frame):
             warning
             for warning in (
                 self.history.load_warning,
+                self.service_plan_warning,
                 self.quotes_tab.store.load_warning,
                 *self.quotes_tab.manager.load_warnings,
             )
@@ -169,6 +188,17 @@ class MainFrame(wx.Frame):
             on_status=self.show_status,
             on_activate=self.Raise,
         )
+
+    def _prepare_service_plan(self) -> None:
+        default = self.paths.user_data_dir / "servicio.json"
+        if not default.exists():
+            self.service_plan.path = default
+            return
+        try:
+            self.service_plan.load(default)
+        except AppError as exc:
+            self.service_plan_warning = f"No se pudo leer el plan de servicio: {exc}"
+            logger.error(self.service_plan_warning)
 
     # ---- Servicios compartidos -----------------------
 
