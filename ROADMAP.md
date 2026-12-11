@@ -493,11 +493,65 @@ Evidencia:
 - CI validada: `48887531565`.
 - Commit: `5b1fc37`.
 
+### 10.2 Navegador bíblico visual
+
+**Estado:** completada.
+
+Especificación y criterios: `docs/bible-navigator.md`.
+
+- [x] Libros agrupados por categoría canónica, con color y abreviatura.
+- [x] Filtro por nombre o abreviatura.
+- [x] Cuadrícula de capítulos y lista de versículos.
+- [x] Vista previa del versículo seleccionado.
+- [x] Proyectar versículo/capítulo y guardar cita.
+- [x] Conservar el libro al cambiar de versión.
+- [x] Agrupación probada sin wx y navegación con `xvfb-run`.
+
+Evidencia:
+
+- `src/selah_presenter/bible_navigation.py` agrupa por posición canónica para
+  no depender de la numeración distinta de JSON y MyBible.
+- `src/selah_presenter/ui/quotes_tab.py` reemplaza los selectores planos por la
+  cuadrícula de libros, capítulos, lista de versículos y vista previa.
+- 3 pruebas unitarias de agrupación y 2 pruebas GUI de navegación/proyección.
+
+### 10.3 Editor de fondos
+
+**Estado:** completada.
+
+Especificación y criterios: `docs/backgrounds-editor.md`.
+
+- [x] Galería de fondos del usuario y del checkout, sin duplicados.
+- [x] Vista previa de imágenes y de un frame de video con caché.
+- [x] Fondo predeterminado para textos, persistido en configuración.
+- [x] Generador con escena, paleta, tamaño, FPS, semilla, fase y duración.
+- [x] Vista previa PNG y generación MP4 en segundo plano.
+- [x] El fondo configurado se pasa al proyectar textos.
+- [x] Preferencia corrupta informada sin romper el arranque.
+- [x] Descubrimiento/preferencia sin wx y galería con `xvfb-run`.
+
+Evidencia:
+
+- `src/selah_presenter/paths.py` añade `backgrounds_dir` y lo crea en
+  `prepare()`.
+- `backgrounds/library.py`, `settings.py`, `preview.py` y `workflow.py`
+  concentran descubrimiento, preferencia, frames de vista previa y renderizado.
+- `src/selah_presenter/ui/backgrounds_tab.py` implementa la galería y el editor;
+  `QuotesTab` pasa el fondo configurado a `AppController.show_text`.
+- La generación usa `TaskManager` y se cancela al cerrar.
+
+### Estado de pruebas de la fase 10
+
+- 212 pruebas unitarias y 28 de integración (14 omitidas sin pantalla); con
+  `xvfb-run` pasan las 28.
+- Cobertura: **40 %**.
+- Commits: `e955c15`, `a914715`.
+
 ### Otros candidatos
 
 - [ ] Preflight de archivos, Biblias, fondos, red y segunda pantalla.
 - [ ] Paginación real de textos largos.
-- [ ] Selector visual de fondos y temas.
+- [ ] Temas visuales para la proyección.
 - [ ] Búsqueda bíblica por texto y referencia directa.
 - [ ] Selección y recuperación de pantallas de proyección.
 - [ ] Exportación/importación de un paquete portable de servicio.

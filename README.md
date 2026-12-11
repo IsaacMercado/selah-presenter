@@ -2,17 +2,18 @@
 
 [![CI](https://github.com/IsaacMercado/selah-presenter/actions/workflows/ci.yml/badge.svg)](https://github.com/IsaacMercado/selah-presenter/actions/workflows/ci.yml)
 
-**Selah Presenter** es una aplicación para iglesia en **wxPython** con cuatro
+**Selah Presenter** es una aplicación para iglesia en **wxPython** con cinco
 pestañas a la izquierda y un panel fijo de historial y reproducción a la
 derecha:
 
 - **Himnos**: lista y búsqueda de los 614 himnos, diapositivas originales de
   `Letra/` y sincronización por los tiempos del XML.
-- **Citas**: textos guardados y selección de la Biblia. Incluye selector de
-  versión y gestor para descargar Biblias de MyBible.
+- **Citas**: navegador bíblico por categorías, libros, capítulos y versículos,
+  textos guardados y gestor de Biblias JSON/MyBible.
 - **Videos**: búsqueda en YouTube con miniatura, título, canal y duración,
   además de URL directa y archivos locales.
 - **Servicio**: plan ordenado con duplicados y notas, guardable como JSON.
+- **Fondos**: galería, vista previa y generador de fondos para textos.
 - **Derecha**: historial de todo lo mostrado (himnos, versículos, textos,
   videos y YouTube) y el panel de transporte. No cambia al pasar de pestaña.
 
@@ -146,6 +147,37 @@ El plan conserva duplicados y orden manual a propósito; no usa la semántica MR
 del historial. El modelo está en
 `src/selah_presenter/service_plan.py` y la interfaz en
 `src/selah_presenter/ui/service_tab.py`.
+
+## Navegador bíblico
+
+La pestaña **Citas** agrupa los libros por categoría (Pentateuco, Históricos,
+Poéticos, Profetas, Evangelios, Cartas y Apocalipsis) en una cuadrícula con
+color, abreviatura y nombre. El filtro superior busca por nombre o abreviatura.
+Al elegir un libro aparecen sus capítulos; al elegir un capítulo se listan sus
+versículos y se muestra el texto del versículo seleccionado. Desde allí se puede
+proyectar el versículo, proyectar el capítulo o guardarlo como cita.
+
+La agrupación usa la posición canónica del libro, no su número interno, porque
+los módulos MyBible y el JSON numeran distinto. La lógica está en
+`src/selah_presenter/bible_navigation.py` y la interfaz en
+`src/selah_presenter/ui/quotes_tab.py`.
+
+## Editor de fondos
+
+La pestaña **Fondos** lista los videos e imágenes del directorio de datos del
+usuario y los fondos incluidos en `data/backgrounds/`. Las imágenes se
+previsualizan directamente; de los videos se extrae un frame con ffmpeg y se
+cachea.
+
+- **Usar para textos** guarda el fondo predeterminado que usa la pestaña Citas al
+  proyectar versículos, capítulos y citas guardadas. **Quitar fondo** lo
+  desactiva.
+- El generador permite elegir escena, paleta, tamaño, FPS, semilla, fase y
+  duración. **Vista previa** produce un PNG temporal y **Generar video** crea un
+  MP4 en el directorio de fondos del usuario.
+- La generación corre en segundo plano y se cancela al cerrar la aplicación.
+
+Especificación: `docs/backgrounds-editor.md`.
 
 ## Datos
 
