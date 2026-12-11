@@ -165,7 +165,7 @@ class MainFrame(wx.Frame):
                 project=project,
                 title=title,
             ),
-            on_history_changed=lambda: self.history_panel.refresh(),
+            on_history_changed=lambda: self.history_panel.sync(),
             on_status=self.show_status,
             on_activate=self.Raise,
         )

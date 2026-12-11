@@ -9,6 +9,7 @@ import wx
 
 from ..playlist import ItemKind, PlaylistError, PlaylistItem
 from .contexts import HistoryContext
+from .history_diff import HistoryChangeKind, plan_history_change
 from .media_row import MediaRow, RowAction
 from .player_panel import PlayerPanel
 
@@ -33,6 +34,9 @@ class HistoryPanel(wx.Panel):
         self.ctx = context
         self.store = context.history
         self._rows: list[MediaRow] = []
+        self._separators: list[wx.Window] = []
+        self._keys: list[str] = []
+        self._empty: wx.StaticText | None = None
         self._build()
         self.refresh()
 
@@ -91,34 +95,122 @@ class HistoryPanel(wx.Panel):
     # ---- Historial ----------------------------------
 
     def refresh(self) -> None:
+        """Reconstruye el panel completo; se usa al cargar o ante cambios raros."""
         self.list_sizer.Clear()
         self.list_panel.DestroyChildren()
         self._rows.clear()
+        self._separators.clear()
+        self._keys.clear()
+        self._empty = None
+
+        for item in self.store.items:
+            row = self._build_row(item)
+            separator = self._separator()
+            self._rows.append(row)
+            self._separators.append(separator)
+            self._keys.append(item.key)
+            self.list_sizer.Add(row, 0, wx.EXPAND | wx.RIGHT, 10)
+            self.list_sizer.Add(separator, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
 
         if not self.store.items:
-            empty = wx.StaticText(
-                self.list_panel,
-                label="Todavía no se mostró nada en pantalla.",
-            )
-            empty.SetForegroundColour(
-                wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT)
-            )
-            self.list_sizer.Add(empty, 0, wx.ALL, 14)
-        else:
-            for item in self.store.items:
-                row = self._build_row(item)
-                self._rows.append(row)
-                self.list_sizer.Add(row, 0, wx.EXPAND | wx.RIGHT, 10)
-                self.list_sizer.Add(
-                    wx.StaticLine(self.list_panel), 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8
-                )
+            self._show_empty()
+        self._finish_sync()
 
+    def sync(self) -> None:
+        """Aplica el cambio mínimo entre las filas visibles y el historial."""
+        items = list(self.store.items)
+        change = plan_history_change(
+            self._keys,
+            [item.key for item in items],
+        )
+        if change.kind is HistoryChangeKind.NONE:
+            self._update_summary()
+            return
+        if change.kind is HistoryChangeKind.REMOVE:
+            self._remove_row_at(change.index)
+        elif change.kind is HistoryChangeKind.INSERT_FRONT:
+            self._insert_row(0, items[0])
+        elif change.kind is HistoryChangeKind.INSERT_FRONT_EVICT:
+            self._insert_row(0, items[0])
+            self._remove_row_at(len(self._keys) - 1)
+        elif change.kind is HistoryChangeKind.MOVE_TO_FRONT:
+            self._move_row_to_front(change.index)
+        else:
+            self.refresh()
+            return
+        self._finish_sync()
+
+    def _finish_sync(self) -> None:
         self.list_panel.Layout()
         self.list_panel.FitInside()
+        self._update_summary()
+
+    def _update_summary(self) -> None:
         count = len(self.store.items)
         self.count_label.SetLabel(f"{count} elemento{'s' if count != 1 else ''}")
         self.save_btn.Enable(count > 0)
         self.clear_btn.Enable(count > 0)
+
+    def _show_empty(self) -> None:
+        if self._empty is not None:
+            return
+        empty = wx.StaticText(
+            self.list_panel,
+            label="Todavía no se mostró nada en pantalla.",
+        )
+        empty.SetForegroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
+        self.list_sizer.Add(empty, 0, wx.ALL, 14)
+        self._empty = empty
+
+    def _hide_empty(self) -> None:
+        if self._empty is None:
+            return
+        self.list_sizer.Detach(self._empty)
+        self._empty.Destroy()
+        self._empty = None
+
+    def _separator(self) -> wx.Window:
+        return wx.StaticLine(self.list_panel)
+
+    def _insert_row(self, index: int, item: PlaylistItem) -> None:
+        self._hide_empty()
+        row = self._build_row(item)
+        separator = self._separator()
+        position = index * 2
+        self.list_sizer.Insert(position, row, 0, wx.EXPAND | wx.RIGHT, 10)
+        self.list_sizer.Insert(
+            position + 1, separator, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8
+        )
+        self._rows.insert(index, row)
+        self._separators.insert(index, separator)
+        self._keys.insert(index, item.key)
+
+    def _remove_row_at(self, index: int) -> None:
+        if not 0 <= index < len(self._rows):
+            return
+        row = self._rows.pop(index)
+        separator = self._separators.pop(index)
+        self._keys.pop(index)
+        self.list_sizer.Detach(row)
+        self.list_sizer.Detach(separator)
+        row.Destroy()
+        separator.Destroy()
+        if not self._rows:
+            self._show_empty()
+
+    def _move_row_to_front(self, index: int) -> None:
+        if not 0 < index < len(self._rows):
+            return
+        row = self._rows.pop(index)
+        separator = self._separators.pop(index)
+        key = self._keys.pop(index)
+        self.list_sizer.Detach(row)
+        self.list_sizer.Detach(separator)
+        self.list_sizer.Insert(0, row, 0, wx.EXPAND | wx.RIGHT, 10)
+        self.list_sizer.Insert(1, separator, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+        self._rows.insert(0, row)
+        self._separators.insert(0, separator)
+        self._keys.insert(0, key)
 
     def _build_row(self, item: PlaylistItem) -> MediaRow:
         # Los refrescos destruyen las filas: se difieren para no borrar el
@@ -186,7 +278,7 @@ class HistoryPanel(wx.Panel):
             )
             return
         if removed:
-            self.refresh()
+            self.sync()
             self.ctx.show_status(f"Quitado del historial: {item.title}")
 
     # ---- Archivos -----------------------------------
