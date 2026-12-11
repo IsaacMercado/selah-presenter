@@ -447,7 +447,7 @@ Evidencia:
 - 193 pruebas unitarias y 17 de integración (4 omitidas sin pantalla); con
   `xvfb-run` se ejecutan también las 3 pruebas GUI de rendimiento.
 - Cobertura: **43 %**.
-- Commit: pendiente.
+- Commit: `4065e47`.
 
 Criterio de salida:
 
