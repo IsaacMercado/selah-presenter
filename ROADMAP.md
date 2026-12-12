@@ -529,6 +529,7 @@ Especificaciones y criterios: `docs/lyrics-editor.md` y
 - [x] Elegir una imagen y copiarla al directorio de fondos.
 - [x] Fondo predeterminado para textos, persistido en configuración.
 - [x] Estilo persistido y aplicado a proyecciones nuevas y replay.
+- [x] **Aplicar a los textos** y **Probar en pantalla** con el estilo/fondo actuales.
 - [x] Generador de fondos como ventana secundaria desde **Generar fondo…**.
 - [x] Texto con imagen usa `TextPanel`; texto con video usa ASS con el estilo.
 - [x] Archivos de estilo/fondo corruptos informados sin romper el arranque.
@@ -543,17 +544,17 @@ Evidencia:
   ventana separada del generador.
 - `AppController` recibe `default_style` y lo aplica a cualquier texto, incluido
   el replay del historial.
-- 223 pruebas unitarias y 30 de integración (15 omitidas sin pantalla); con
-  `xvfb-run` pasan las 30.
+- 223 pruebas unitarias y 31 de integración (16 omitidas sin pantalla); con
+  `xvfb-run` pasan las 31.
 - Cobertura: **40 %**.
-- Commits: `9ec2302`, `5c13d01`.
+- Commits: `9ec2302`, `5c13d01`, `d077c15`.
 
 ### Estado de pruebas de la fase 10
 
-- 223 pruebas unitarias y 30 de integración; las GUI se ejecutan con
+- 223 pruebas unitarias y 31 de integración; las GUI se ejecutan con
   `SELAH_PRESENTER_GUI_TESTS=1` y `xvfb-run`.
 - Cobertura: **40 %**.
-- CI validada: `48896704703`.
+- CI pendiente de registrar.
 
 ### Otros candidatos
 

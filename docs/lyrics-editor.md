@@ -23,7 +23,7 @@ Pestaña **Letras**:
   - alineación izquierda/centro/derecha;
   - contorno y sombra;
   - márgenes horizontal y vertical en porcentaje;
-  - **Guardar estilo** y **Restablecer**.
+  - **Aplicar a los textos**, **Probar en pantalla** y **Restablecer**.
 - **Texto de muestra**: título y cuerpo editables para ver el resultado.
 - **Fondo**:
   - galería de videos e imágenes del directorio del usuario y del checkout;
@@ -31,7 +31,13 @@ Pestaña **Letras**:
 - **Vista previa** con el fondo seleccionado y el estilo actual.
 
 El estilo se guarda automáticamente con un pequeño retardo para no escribir en
-cada pulsación. Las proyecciones nuevas usan el estilo guardado.
+cada pulsación. **Aplicar a los textos** lo guarda de inmediato y lo deja activo
+para todas las proyecciones; **Probar en pantalla** proyecta el texto de muestra
+con el estilo y el fondo actuales.
+
+El estilo es global, no por elemento: cualquier versículo, capítulo o cita
+proyectada después usa el último estilo activo. El replay desde el historial
+también lo usa.
 
 ## Persistencia
 

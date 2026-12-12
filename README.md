@@ -171,6 +171,10 @@ texto de muestra y la vista previa usan el fondo seleccionado. El estilo se
 guarda en `text_style.json` y se aplica a las proyecciones nuevas y al replay
 desde el historial.
 
+El estilo es **global**: **Aplicar a los textos** lo guarda y lo deja activo para
+todos los textos; **Probar en pantalla** proyecta el texto de muestra con el
+estilo y el fondo actuales. No hay asignación por elemento en esta versión.
+
 - La galería lista videos e imágenes del directorio de datos del usuario y de
   `data/backgrounds/`. **Usar fondo** guarda el fondo para textos; **Quitar** lo
   desactiva; **Elegir imagen…** copia una imagen al directorio de fondos.
