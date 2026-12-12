@@ -27,6 +27,7 @@ class HymnsContext:
     show_status: Callable[[str], None]
     set_title: Callable[[str], None]
     is_showing_slides: Callable[[], bool]
+    default_background: Callable[[], str] = lambda: ""
 
     def play_hymn(self, hymn: Hymn, *, project: bool = False) -> None:
         self.app.play_hymn(hymn, project=project)

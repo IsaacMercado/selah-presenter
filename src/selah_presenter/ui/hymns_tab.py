@@ -6,7 +6,7 @@ import wx
 
 from ..hymn_timing import slide_index
 from ..models import Hymn
-from ..playlist import hymn_item
+from ..playlist import ItemKind, hymn_item
 from ..playback import MediaKind, PlaybackState
 from .contexts import HymnsContext
 from .slide_panel import SlidePanel
@@ -78,9 +78,17 @@ class HymnsTab(wx.Panel):
         buttons.Add(play_btn, 0, wx.RIGHT, 6)
         buttons.Add(project_btn, 0)
 
+        self.verse_choice = wx.Choice(right_panel, size=(210, -1))
+        self.lyrics_btn = wx.Button(right_panel, label="Proyectar letra")
+        self.lyrics_btn.Bind(wx.EVT_BUTTON, self._project_lyrics)
+        lyrics_row = wx.BoxSizer(wx.HORIZONTAL)
+        lyrics_row.Add(self.verse_choice, 1, wx.RIGHT | wx.ALIGN_CENTER_VERTICAL, 6)
+        lyrics_row.Add(self.lyrics_btn, 0)
+
         right = wx.BoxSizer(wx.VERTICAL)
         right.Add(self.preview, 1, wx.EXPAND | wx.ALL, 6)
         right.Add(buttons, 0, wx.LEFT | wx.RIGHT, 6)
+        right.Add(lyrics_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 6)
         right.Add(hint, 0, wx.ALL, 6)
         right_panel.SetSizer(right)
 
@@ -146,7 +154,22 @@ class HymnsTab(wx.Panel):
         self.current_slide = -1
         self.ctx.set_title(f"Selah Presenter — {hymn.label}")
         self.ctx.show_status(hymn.label)
+        self._populate_verses(hymn)
         self._show_slide(0)
+
+    def _populate_verses(self, hymn: Hymn) -> None:
+        if hymn.verses:
+            self.verse_choice.Set(
+                ["Toda la letra"] + [f"Verso {verse.number}" for verse in hymn.verses]
+            )
+            self.verse_choice.SetSelection(0)
+            self.verse_choice.Enable()
+            self.lyrics_btn.Enable()
+        else:
+            self.verse_choice.Set(["Sin letra extraída"])
+            self.verse_choice.SetSelection(0)
+            self.verse_choice.Disable()
+            self.lyrics_btn.Disable()
 
     def _show_slide(self, index: int) -> None:
         if self.current is None or not self.current.slides:
@@ -176,6 +199,31 @@ class HymnsTab(wx.Panel):
             self.ctx.record_item(hymn_item(self.current))
         self.ctx.project_slide(str(slide.image))
         self._projecting = True
+
+    def _project_lyrics(self, _event: wx.CommandEvent | None = None) -> None:
+        hymn = self.current
+        if hymn is None:
+            self.ctx.show_status("Selecciona un himno primero")
+            return
+        if not hymn.verses:
+            self.ctx.show_status("Este himno no tiene letra extraída")
+            return
+        selection = self.verse_choice.GetSelection()
+        if selection <= 0:
+            title = hymn.label
+            body = "\n\n".join(verse.text for verse in hymn.verses)
+        else:
+            verse = hymn.verses[selection - 1]
+            title = f"{hymn.label} · {verse.number}"
+            body = verse.text
+        self.ctx.app.show_text(
+            title,
+            body,
+            kind=ItemKind.TEXT,
+            background=self.ctx.default_background(),
+        )
+        self._projecting = True
+        self.ctx.show_status(f"Letra proyectada: {hymn.label}")
 
     # ---- Reproducción -------------------------------
 

@@ -100,6 +100,7 @@ class MainFrame(wx.Frame):
                 show_status=self.show_status,
                 set_title=self.SetTitle,
                 is_showing_slides=self.is_showing_slides,
+                default_background=lambda: self.background_settings.current,
             ),
         )
         self.quotes_tab = QuotesTab(

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from selah_presenter.library import HymnLibrary
@@ -44,6 +45,32 @@ class HymnLibraryTest(unittest.TestCase):
         self.assertEqual(self.library.search("inexistente"), [])
         self.assertEqual(self.library.by_num("1").title, "Cantad alegres")
         self.assertIsNone(self.library.by_num("99"))
+
+    def test_loads_extracted_verses(self) -> None:
+        tree = ET.parse(self.fixture.xml_path)
+        hymn = tree.getroot().find("h")
+        assert hymn is not None
+        text = ET.SubElement(hymn, "text")
+        first = ET.SubElement(text, "verse", {"n": "1"})
+        first.text = "Cantad alegres al Señor"
+        second = ET.SubElement(text, "verse", {"n": "2"})
+        second.text = "Con gratitud canción alzad"
+        tree.write(self.fixture.xml_path, encoding="utf-8", xml_declaration=True)
+
+        library = HymnLibrary(
+            self.fixture.xml_path,
+            self.fixture.letters_dir,
+            self.fixture.media_dir,
+        )
+        loaded = library.by_num("1")
+        assert loaded is not None
+        self.assertEqual(
+            [(verse.number, verse.text) for verse in loaded.verses],
+            [
+                (1, "Cantad alegres al Señor"),
+                (2, "Con gratitud canción alzad"),
+            ],
+        )
 
 
 if __name__ == "__main__":

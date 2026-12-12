@@ -5,7 +5,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from .models import Hymn, Slide
+from .models import Hymn, Slide, Verse
 
 
 def _num_key(num: str) -> tuple[int, str]:
@@ -49,6 +49,18 @@ class HymnLibrary:
                     )
 
             audio = self.media_dir / "Cantado" / f"{folder}.mp3" if folder else None
+            text = element.find("text")
+            verses: list[Verse] = []
+            if text is not None:
+                for verse in text.findall("verse"):
+                    raw = (verse.text or "").strip()
+                    if not raw:
+                        continue
+                    try:
+                        number = int(verse.attrib.get("n", len(verses) + 1))
+                    except ValueError:
+                        number = len(verses) + 1
+                    verses.append(Verse(number, raw))
             hymns.append(
                 Hymn(
                     num=num,
@@ -56,6 +68,7 @@ class HymnLibrary:
                     folder=folder,
                     slides=tuple(slides),
                     audio=audio,
+                    verses=tuple(verses),
                 )
             )
 

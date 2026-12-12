@@ -13,12 +13,19 @@ class Slide:
 
 
 @dataclass(frozen=True)
+class Verse:
+    number: int
+    text: str
+
+
+@dataclass(frozen=True)
 class Hymn:
     num: str
     title: str
     folder: str
     slides: tuple[Slide, ...]
     audio: Path | None
+    verses: tuple[Verse, ...] = ()
 
     @property
     def label(self) -> str:
