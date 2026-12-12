@@ -553,17 +553,17 @@ Evidencia:
 - El selector de fuentes excluye familias de símbolos/emoji/iconos y el
   `TextPanel` convierte píxeles a puntos con la métrica real; la vista previa se
   limita a un área 16:9 para tener el mismo tamaño relativo que el ASS.
-- 228 pruebas unitarias y 34 de integración (16 omitidas sin pantalla); con
+- 229 pruebas unitarias y 34 de integración (16 omitidas sin pantalla); con
   `xvfb-run` pasan las 34.
 - Cobertura: **40 %**.
-- Commits: `9ec2302`, `5c13d01`, `d077c15`, `e1f683d`, `cdc6648`, `e880f42`, `4675449`.
+- Commits: `9ec2302`, `5c13d01`, `d077c15`, `e1f683d`, `cdc6648`, `e880f42`, `4675449`, `b425369`.
 
 ### Estado de pruebas de la fase 10
 
-- 228 pruebas unitarias y 34 de integración; las GUI se ejecutan con
+- 229 pruebas unitarias y 34 de integración; las GUI se ejecutan con
   `SELAH_PRESENTER_GUI_TESTS=1` y `xvfb-run`.
 - Cobertura: **40 %**.
-- CI validada: `48917205346`.
+- CI pendiente de registrar.
 
 ### Otros candidatos
 
