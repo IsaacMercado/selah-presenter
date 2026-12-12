@@ -14,6 +14,7 @@ from ..backgrounds.library import (
 )
 from ..backgrounds.preview import extract_preview
 from ..errors import AppError
+from ..font_utils import filter_text_fonts
 from ..playlist import ItemKind
 from ..tasks import TaskHandle, TaskResult
 from ..text_style import TextStyle
@@ -61,8 +62,8 @@ class LyricsTab(wx.Panel):
         right_sizer = wx.BoxSizer(wx.VERTICAL)
         preview_box = wx.StaticBoxSizer(wx.VERTICAL, right, "Vista previa")
         self.preview = TextPanel(preview_box.GetStaticBox())
-        self.preview.SetMinSize((620, 360))
-        preview_box.Add(self.preview, 1, wx.EXPAND | wx.ALL, 6)
+        self.preview.SetMinSize((640, 360))
+        preview_box.Add(self.preview, 1, wx.EXPAND | wx.SHAPED | wx.ALL, 6)
         right_sizer.Add(preview_box, 1, wx.EXPAND | wx.ALL, 6)
         hint = wx.StaticText(
             right,
@@ -86,11 +87,12 @@ class LyricsTab(wx.Panel):
         grid = wx.FlexGridSizer(cols=2, vgap=6, hgap=8)
         grid.AddGrowableCol(1, 1)
 
-        self.font_picker = wx.FontPickerCtrl(
+        self.font_choice = wx.ComboBox(
             box.GetStaticBox(),
-            style=wx.FNTP_FONTDESC_AS_LABEL,
+            choices=filter_text_fonts(wx.FontEnumerator.GetFacenames()),
+            style=wx.CB_READONLY,
         )
-        self.font_picker.Bind(wx.EVT_FONTPICKER_CHANGED, self._on_style_changed)
+        self.font_choice.Bind(wx.EVT_COMBOBOX, self._on_style_changed)
         self.title_size = wx.SpinCtrl(
             box.GetStaticBox(),
             min=12,
@@ -155,7 +157,7 @@ class LyricsTab(wx.Panel):
         self.margin_v.Bind(wx.EVT_SPINCTRL, self._on_style_changed)
 
         for label, control in (
-            ("Fuente", self.font_picker),
+            ("Fuente", self.font_choice),
             ("Tamaño título", self.title_size),
             ("Tamaño cuerpo", self.body_size),
             ("Color", self.color_picker),
@@ -270,15 +272,16 @@ class LyricsTab(wx.Panel):
         return 1
 
     def _populate_style(self, style: TextStyle) -> None:
+        choices = filter_text_fonts(wx.FontEnumerator.GetFacenames())
+        if style.font_family not in choices:
+            fallback = TextStyle().font_family
+            style = style.with_updates(font_family=fallback)
+            self.style_status.SetLabel(
+                f"Fuente no disponible para texto; se usa {fallback}"
+            )
+        self.font_choice.Set(choices)
+        self.font_choice.SetValue(style.font_family)
         self._style = style
-        font = wx.Font(
-            12,
-            wx.FONTFAMILY_DEFAULT,
-            wx.FONTSTYLE_NORMAL,
-            wx.FONTWEIGHT_NORMAL,
-            faceName=style.font_family,
-        )
-        self.font_picker.SetSelectedFont(font)
         self.title_size.SetValue(style.title_size)
         self.body_size.SetValue(style.body_size)
         self.color_picker.SetColour(wx.Colour(style.color))
@@ -295,7 +298,7 @@ class LyricsTab(wx.Panel):
     def _collect_style(self) -> TextStyle | None:
         colour = self.color_picker.GetColour()
         alignment = ALIGNMENTS[self.alignment.GetSelection()][0]
-        font = self.font_picker.GetSelectedFont().GetFaceName()
+        font = self.font_choice.GetValue()
         try:
             style = TextStyle(
                 font_family=font or self._style.font_family,

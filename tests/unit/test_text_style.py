@@ -39,6 +39,7 @@ class TextStyleTest(unittest.TestCase):
             TextStyle(outline=-1),
             TextStyle(margin_h=50),
             TextStyle(font_family=" "),
+            TextStyle(font_family="Noto Sans Symbols"),
         ):
             with self.subTest(style=style), self.assertRaises(ValueError):
                 style.validate()

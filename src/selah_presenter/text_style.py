@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import AppError
+from .font_utils import is_text_font
 from .storage import StorageError, atomic_write_json
 
 logger = logging.getLogger(__name__)
@@ -42,6 +43,8 @@ class TextStyle:
     def validate(self) -> None:
         if not self.font_family.strip():
             raise ValueError("la fuente no puede estar vacía")
+        if not is_text_font(self.font_family):
+            raise ValueError("la fuente no es apta para texto")
         for name, value in (
             ("título", self.title_size),
             ("cuerpo", self.body_size),

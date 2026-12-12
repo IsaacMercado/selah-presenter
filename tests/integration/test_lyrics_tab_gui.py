@@ -134,6 +134,17 @@ class LyricsTabGuiTest(unittest.TestCase):
         finally:
             dialog.Destroy()
 
+    def test_font_selector_excludes_symbol_fonts(self) -> None:
+        choices = [
+            self.tab.font_choice.GetString(index)
+            for index in range(self.tab.font_choice.GetCount())
+        ]
+        self.assertTrue(choices)
+        self.assertFalse(
+            any("symbol" in name.casefold() for name in choices),
+            choices,
+        )
+
     def test_apply_and_project_sample_text(self) -> None:
         self.tab.title_size.SetValue(104)
         self.tab.sample_title.SetValue("Hola")
@@ -159,6 +170,11 @@ class LyricsTabGuiTest(unittest.TestCase):
             layout = panel._ensure_layout(dc, 640, 360)
             self.assertIsNotNone(layout)
             self.assertIsNotNone(panel._background_image(640, 360))
+            dc.SetFont(layout.body_font)
+            self.assertLessEqual(
+                abs(dc.GetTextExtent("Ag")[1] - panel._style.scaled_body_size(360)),
+                2,
+            )
         finally:
             dc.SelectObject(self.wx.NullBitmap)
             panel.Destroy()

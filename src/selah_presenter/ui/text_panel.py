@@ -9,6 +9,29 @@ import wx
 from ..text_style import TextStyle
 
 
+_HEIGHT_PER_POINT: dict[str, float] = {}
+
+
+def _height_per_point(family: str) -> float:
+    """Altura real de una línea por punto, para igualar el tamaño del ASS."""
+    cached = _HEIGHT_PER_POINT.get(family)
+    if cached is not None:
+        return cached
+    dc = wx.ScreenDC()
+    font = wx.Font(
+        100,
+        wx.FONTFAMILY_DEFAULT,
+        wx.FONTSTYLE_NORMAL,
+        wx.FONTWEIGHT_NORMAL,
+        faceName=family,
+    )
+    dc.SetFont(font)
+    height = dc.GetTextExtent("Ag")[1]
+    factor = height / 100.0 if height > 0 else 1.5
+    _HEIGHT_PER_POINT[family] = factor
+    return factor
+
+
 @dataclass(frozen=True)
 class _TextLayout:
     title_font: wx.Font
@@ -82,8 +105,9 @@ class TextPanel(wx.Panel):
         return lines
 
     def _font(self, size: int, bold: bool) -> wx.Font:
+        points = max(1, round(size / _height_per_point(self._style.font_family)))
         return wx.Font(
-            size,
+            points,
             wx.FONTFAMILY_DEFAULT,
             wx.FONTSTYLE_ITALIC if self._style.italic else wx.FONTSTYLE_NORMAL,
             wx.FONTWEIGHT_BOLD if bold else wx.FONTWEIGHT_NORMAL,
@@ -115,7 +139,7 @@ class TextPanel(wx.Panel):
         while True:
             dc.SetFont(body_font)
             lines = self._wrap(dc, self._body, max_width)
-            line_height = dc.GetTextExtent("Ag")[1] + max(4, body_size // 4)
+            line_height = dc.GetTextExtent("Ag")[1] + max(2, body_size // 5)
 
             dc.SetFont(title_font)
             title_width, title_height = (
