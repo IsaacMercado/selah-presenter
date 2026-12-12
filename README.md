@@ -172,6 +172,11 @@ texto de muestra y la vista previa usan el fondo seleccionado. El estilo se
 guarda en `text_style.json` y se aplica a las proyecciones nuevas y al replay
 desde el historial.
 
+El selector de fuente omite familias de símbolos, emoji e iconos, que libass
+terminaría reemplazando por la fuente por defecto. La vista previa usa la misma
+proporción que el subtítulo ASS para que el tamaño coincida con la proyección.
+Si una fuente guardada no está disponible, se usa `DejaVu Sans` y se avisa.
+
 El estilo es **global**: **Aplicar a los textos** lo guarda y lo deja activo para
 todos los textos; **Probar en pantalla** proyecta el texto de muestra con el
 estilo y el fondo actuales. No hay asignación por elemento en esta versión.

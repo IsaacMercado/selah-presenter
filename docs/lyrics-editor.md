@@ -16,8 +16,10 @@ secundaria** abierta con **Generar fondo…** desde este editor.
 Pestaña **Letras**:
 
 - **Estilo del texto**:
-  - fuente del sistema;
-  - tamaño del título y del cuerpo;
+  - fuente del sistema; el selector excluye fuentes de símbolos, emoji e iconos
+    que libass terminaría sustituyendo por la fuente por defecto;
+  - tamaño del título y del cuerpo; la vista previa usa la misma proporción que
+    el ASS para no verse más grande que la proyección;
   - color;
   - negrita para título y cuerpo, cursiva;
   - alineación izquierda/centro/derecha;
@@ -51,6 +53,8 @@ estilo y fondo. Las diapositivas siguen disponibles con **Proyectar**.
   usuario para que siga disponible.
 - Un archivo de estilo corrupto se informa al arrancar y se usa el estilo por
   defecto sin sobrescribirlo.
+- Si la fuente guardada no existe o no es apta para texto, se usa `DejaVu Sans`
+  y se avisa en el editor.
 
 ## Cómo se aplica
 
