@@ -532,6 +532,7 @@ Especificaciones y criterios: `docs/lyrics-editor.md` y
 - [x] **Aplicar a los textos** y **Probar en pantalla** con el estilo/fondo actuales.
 - [x] Generador de fondos como ventana secundaria desde **Generar fondo…**.
 - [x] Texto con imagen usa `TextPanel`; texto con video usa ASS con el estilo.
+- [x] Letras de himnos extraídas (`<text><verse>`) proyectables con **Proyectar letra**.
 - [x] Archivos de estilo/fondo corruptos informados sin romper el arranque.
 
 Evidencia:
@@ -544,17 +545,20 @@ Evidencia:
   ventana separada del generador.
 - `AppController` recibe `default_style` y lo aplica a cualquier texto, incluido
   el replay del historial.
-- 223 pruebas unitarias y 31 de integración (16 omitidas sin pantalla); con
-  `xvfb-run` pasan las 31.
+- `models.Hymn` y `library.py` leen `<text><verse>`; `HymnsTab` ofrece
+  **Proyectar letra** (toda o por verso) con el estilo/fondo activos, sin
+  reemplazar las diapositivas.
+- 224 pruebas unitarias y 32 de integración (16 omitidas sin pantalla); con
+  `xvfb-run` pasan las 32.
 - Cobertura: **40 %**.
-- Commits: `9ec2302`, `5c13d01`, `d077c15`.
+- Commits: `9ec2302`, `5c13d01`, `d077c15`, `e1f683d`.
 
 ### Estado de pruebas de la fase 10
 
-- 223 pruebas unitarias y 31 de integración; las GUI se ejecutan con
+- 224 pruebas unitarias y 32 de integración; las GUI se ejecutan con
   `SELAH_PRESENTER_GUI_TESTS=1` y `xvfb-run`.
 - Cobertura: **40 %**.
-- CI validada: `48911151860`.
+- CI pendiente de registrar.
 
 ### Otros candidatos
 

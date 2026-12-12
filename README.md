@@ -7,7 +7,8 @@ pestañas a la izquierda y un panel fijo de historial y reproducción a la
 derecha:
 
 - **Himnos**: lista y búsqueda de los 614 himnos, diapositivas originales de
-  `Letra/` y sincronización por los tiempos del XML.
+  `Letra/`, sincronización por los tiempos del XML y **Proyectar letra** cuando
+  el XML trae `<text>` extraído.
 - **Citas**: navegador bíblico por categorías, libros, capítulos y versículos,
   textos guardados y gestor de Biblias JSON/MyBible.
 - **Videos**: búsqueda en YouTube con miniatura, título, canal y duración,
@@ -174,6 +175,11 @@ desde el historial.
 El estilo es **global**: **Aplicar a los textos** lo guarda y lo deja activo para
 todos los textos; **Probar en pantalla** proyecta el texto de muestra con el
 estilo y el fondo actuales. No hay asignación por elemento en esta versión.
+
+En **Himnos**, cuando el XML tiene letras extraídas (`<text><verse>`), aparece
+**Proyectar letra** con la opción de toda la letra o un verso. Esa proyección usa
+el mismo estilo y fondo que Citas. **Proyectar** sigue mostrando las diapositivas
+originales.
 
 - La galería lista videos e imágenes del directorio de datos del usuario y de
   `data/backgrounds/`. **Usar fondo** guarda el fondo para textos; **Quitar** lo

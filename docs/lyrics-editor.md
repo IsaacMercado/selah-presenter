@@ -39,6 +39,10 @@ El estilo es global, no por elemento: cualquier versículo, capítulo o cita
 proyectada después usa el último estilo activo. El replay desde el historial
 también lo usa.
 
+En **Himnos**, si el XML incluye letras extraídas (`<text><verse>`), el selector
+**Proyectar letra** permite proyectar toda la letra o un verso con el mismo
+estilo y fondo. Las diapositivas siguen disponibles con **Proyectar**.
+
 ## Persistencia
 
 - Estilo: `config_dir/text_style.json`.
