@@ -139,6 +139,7 @@ class MainFrame(wx.Frame):
                 cache_dir=self.paths.cache_dir,
                 background_settings=self.background_settings,
                 text_style_store=self.text_style_store,
+                app=self.app_controller,
                 tasks=self.tasks,
                 show_status=self.show_status,
             ),

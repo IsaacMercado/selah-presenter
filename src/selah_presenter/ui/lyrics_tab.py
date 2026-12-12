@@ -14,6 +14,7 @@ from ..backgrounds.library import (
 )
 from ..backgrounds.preview import extract_preview
 from ..errors import AppError
+from ..playlist import ItemKind
 from ..tasks import TaskHandle, TaskResult
 from ..text_style import TextStyle
 from .backgrounds_dialog import BackgroundGeneratorDialog
@@ -178,14 +179,28 @@ class LyricsTab(wx.Panel):
             grid.Add(control, 1, wx.EXPAND)
         box.Add(grid, 0, wx.EXPAND | wx.ALL, 6)
 
-        buttons = wx.BoxSizer(wx.HORIZONTAL)
-        save_btn = wx.Button(box.GetStaticBox(), label="Guardar estilo")
-        save_btn.Bind(wx.EVT_BUTTON, self._save_style)
+        buttons = wx.GridSizer(cols=2, vgap=4, hgap=4)
+        apply_btn = wx.Button(box.GetStaticBox(), label="Aplicar a los textos")
+        apply_btn.Bind(wx.EVT_BUTTON, self._apply_style)
+        test_btn = wx.Button(box.GetStaticBox(), label="Probar en pantalla")
+        test_btn.Bind(wx.EVT_BUTTON, self._test_on_screen)
         reset_btn = wx.Button(box.GetStaticBox(), label="Restablecer")
         reset_btn.Bind(wx.EVT_BUTTON, self._reset_style)
-        buttons.Add(save_btn, 0, wx.RIGHT, 6)
-        buttons.Add(reset_btn, 0)
-        box.Add(buttons, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
+        buttons.Add(apply_btn, 1, wx.EXPAND)
+        buttons.Add(test_btn, 1, wx.EXPAND)
+        buttons.Add(reset_btn, 1, wx.EXPAND)
+        box.Add(buttons, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
+
+        note = wx.StaticText(
+            box.GetStaticBox(),
+            label=(
+                "Este estilo se aplica a todos los textos proyectados: "
+                "Citas, historial y prueba en pantalla."
+            ),
+        )
+        note.SetForegroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
+        note.Wrap(330)
+        box.Add(note, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
 
         self.style_status = wx.StaticText(box.GetStaticBox(), label="")
         self.style_status.SetForegroundColour(
@@ -334,6 +349,30 @@ class LyricsTab(wx.Panel):
             return
         self._style = self.ctx.text_style_store.current
         self.style_status.SetLabel("Estilo guardado")
+
+    def _apply_style(self, _event: wx.CommandEvent | None = None) -> None:
+        self._save_style()
+        self.ctx.show_status("Estilo aplicado a todos los textos")
+
+    def _test_on_screen(self, _event: wx.CommandEvent) -> None:
+        style = self._collect_style()
+        if style is None:
+            return
+        try:
+            self.ctx.text_style_store.save(style)
+        except AppError as exc:
+            self.style_status.SetLabel(str(exc))
+            return
+        title = self.sample_title.GetValue().strip() or "Texto de prueba"
+        body = self.sample_body.GetValue().strip() or "Contenido de prueba"
+        self.ctx.app.show_text(
+            title,
+            body,
+            kind=ItemKind.TEXT,
+            background=self.ctx.background_settings.current,
+            style=style,
+        )
+        self.ctx.show_status("Texto de prueba proyectado")
 
     def _reset_style(self, _event: wx.CommandEvent) -> None:
         self._populate_style(TextStyle())

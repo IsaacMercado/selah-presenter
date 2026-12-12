@@ -57,6 +57,7 @@ class LyricsContext:
     cache_dir: Path
     background_settings: BackgroundSettings
     text_style_store: TextStyleStore
+    app: AppController
     tasks: TaskManager
     show_status: Callable[[str], None]
 

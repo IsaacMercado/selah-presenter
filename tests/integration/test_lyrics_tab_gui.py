@@ -12,6 +12,23 @@ RUN_GUI = os.environ.get("SELAH_PRESENTER_GUI_TESTS") == "1" and bool(
 )
 
 
+class _FakeApp:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, object, object, object]] = []
+
+    def show_text(
+        self,
+        title: str,
+        body: str,
+        *,
+        kind: object = None,
+        subtitle: str = "",
+        background: str = "",
+        style: object = None,
+    ) -> None:
+        self.calls.append((title, body, kind, background, style))
+
+
 @unittest.skipUnless(RUN_GUI, "define SELAH_PRESENTER_GUI_TESTS=1 con una pantalla")
 class LyricsTabGuiTest(unittest.TestCase):
     @classmethod
@@ -55,12 +72,14 @@ class LyricsTabGuiTest(unittest.TestCase):
         self.styles.load()
         self.tasks = self.TaskManager(self.wx.CallAfter)
         self.statuses: list[str] = []
+        self.fake_app = _FakeApp()
         self.context = self.LyricsContext(
             backgrounds_dir=self.user,
             legacy_backgrounds_dir=self.legacy,
             cache_dir=self.cache,
             background_settings=self.backgrounds,
             text_style_store=self.styles,
+            app=self.fake_app,  # type: ignore[arg-type]
             tasks=self.tasks,
             show_status=self.statuses.append,
         )
@@ -114,6 +133,19 @@ class LyricsTabGuiTest(unittest.TestCase):
             self.assertTrue(request.output_name(".mp4").endswith(".mp4"))
         finally:
             dialog.Destroy()
+
+    def test_apply_and_project_sample_text(self) -> None:
+        self.tab.title_size.SetValue(104)
+        self.tab.sample_title.SetValue("Hola")
+        self.tab.sample_body.SetValue("Mundo")
+        self.tab._apply_style(None)
+        self.assertEqual(self.styles.current.title_size, 104)
+        self.assertIn("Estilo aplicado", self.statuses[-1])
+
+        self.tab._test_on_screen(None)
+        self.assertEqual(self.fake_app.calls[0][0], "Hola")
+        self.assertEqual(self.fake_app.calls[0][1], "Mundo")
+        self.assertEqual(self.fake_app.calls[0][4].title_size, 104)  # type: ignore[union-attr]
 
     def test_text_panel_draws_with_style_and_background(self) -> None:
         panel = self.TextPanel(self.frame)
