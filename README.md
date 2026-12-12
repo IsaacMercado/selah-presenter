@@ -362,7 +362,8 @@ Homebrew). Si el wheel ya está en la caché de uv, `uv run` funciona igual.
 - `ffmpeg` para el generador de fondos y el extractor de tiempos.
 - OpenGL 3.3 para generar fondos animados.
 - X11/XWayland para incrustar video; Wayland nativo usa una ventana externa.
-- Fuente `DejaVu Sans` para los subtítulos ASS.
+- Fuente elegida en **Letras** (por defecto `DejaVu Sans`) disponible para
+  fontconfig/libass en los subtítulos ASS.
 - Conexión a Internet para YouTube y el catálogo de Biblias.
 
 Las dependencias Python se instalan con `uv` desde `pyproject.toml` y

@@ -548,17 +548,19 @@ Evidencia:
 - `models.Hymn` y `library.py` leen `<text><verse>`; `HymnsTab` ofrece
   **Proyectar letra** (toda o por verso) con el estilo/fondo activos, sin
   reemplazar las diapositivas.
-- 224 pruebas unitarias y 32 de integración (16 omitidas sin pantalla); con
+- `MPVVideo` fuerza `sub-ass-override=no` para que mpv no reemplace la fuente,
+  tamaño, color ni sombra del ASS con su estilo por defecto.
+- 225 pruebas unitarias y 32 de integración (16 omitidas sin pantalla); con
   `xvfb-run` pasan las 32.
 - Cobertura: **40 %**.
-- Commits: `9ec2302`, `5c13d01`, `d077c15`, `e1f683d`.
+- Commits: `9ec2302`, `5c13d01`, `d077c15`, `e1f683d`, `cdc6648`.
 
 ### Estado de pruebas de la fase 10
 
-- 224 pruebas unitarias y 32 de integración; las GUI se ejecutan con
+- 225 pruebas unitarias y 32 de integración; las GUI se ejecutan con
   `SELAH_PRESENTER_GUI_TESTS=1` y `xvfb-run`.
 - Cobertura: **40 %**.
-- CI validada: `48913050338`.
+- CI pendiente de registrar.
 
 ### Otros candidatos
 

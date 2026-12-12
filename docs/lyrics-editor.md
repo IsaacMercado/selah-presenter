@@ -58,6 +58,8 @@ estilo y fondo. Las diapositivas siguen disponibles con **Proyectar**.
   estilo.
 - Texto sobre video: `build_ass` genera el subtítulo con la misma fuente,
   tamaños, color, alineación, contorno y sombra.
+- mpv se configura con `sub-ass-override=no` para que respete el estilo del ASS
+  aunque el `mpv.conf` del usuario tenga `force` o `strip`.
 - `AppController` recibe un proveedor de estilo y lo aplica a cualquier texto
   proyectado, incluido el replay desde el historial.
 
