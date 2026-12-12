@@ -82,6 +82,16 @@ class TextStyleStoreTest(unittest.TestCase):
         with self.assertRaises(TextStyleError):
             TextStyleStore(self.path).load()
 
+    def test_symbol_font_is_replaced_with_default(self) -> None:
+        self.path.write_text(
+            '{"font_family": "Noto Sans Symbols", "title_size": 99}',
+            encoding="utf-8",
+        )
+        with self.assertLogs("selah_presenter.text_style", level="WARNING"):
+            style = TextStyleStore(self.path).load()
+        self.assertEqual(style.font_family, TextStyle.font_family)
+        self.assertEqual(style.title_size, 99)
+
     def test_invalid_saved_style_is_rejected(self) -> None:
         self.path.write_text('{"alignment": "justify"}', encoding="utf-8")
         with self.assertRaises(TextStyleError):

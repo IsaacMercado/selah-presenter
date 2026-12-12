@@ -148,6 +148,14 @@ class TextStyleStore:
             margin_h=_integer(raw, "margin_h", TextStyle.margin_h),
             margin_v=_integer(raw, "margin_v", TextStyle.margin_v),
         )
+        if not is_text_font(style.font_family):
+            logger.warning(
+                "Fuente no apta para texto en %s: %s; se usa %s",
+                self.path.name,
+                style.font_family,
+                TextStyle.font_family,
+            )
+            style = style.with_updates(font_family=TextStyle.font_family)
         try:
             style.validate()
         except ValueError as exc:
