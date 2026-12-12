@@ -563,7 +563,7 @@ Evidencia:
 - 229 pruebas unitarias y 34 de integración; las GUI se ejecutan con
   `SELAH_PRESENTER_GUI_TESTS=1` y `xvfb-run`.
 - Cobertura: **40 %**.
-- CI pendiente de registrar.
+- CI validada: `48917403891`.
 
 ### Otros candidatos
 
