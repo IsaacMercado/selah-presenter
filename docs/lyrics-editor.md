@@ -18,8 +18,8 @@ Pestaña **Letras**:
 - **Estilo del texto**:
   - fuente del sistema; el selector excluye fuentes de símbolos, emoji e iconos
     que libass terminaría sustituyendo por la fuente por defecto;
-  - tamaño del título y del cuerpo; la vista previa usa la misma proporción que
-    el ASS para no verse más grande que la proyección;
+  - tamaño del título y del cuerpo; la vista previa usa un área 16:9 y la misma
+    proporción que el ASS para no verse más grande que la proyección;
   - color;
   - negrita para título y cuerpo, cursiva;
   - alineación izquierda/centro/derecha;
