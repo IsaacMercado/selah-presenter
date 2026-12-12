@@ -82,6 +82,18 @@ class PlayerAdapterTest(unittest.TestCase):
         finally:
             video.close()
 
+    def test_ass_styles_are_not_overridden_by_mpv(self) -> None:
+        video = MPVVideo(wid=1)
+        try:
+            core = video.core
+            assert core is not None
+            self.assertTrue(video.play("fondo.mp4", subtitles="/tmp/texto.ass"))
+            self.assertEqual(core.sub_ass_override, "no")
+            self.assertEqual(core.sub_scale, 1.0)
+            self.assertTrue(core.sub_visibility)
+        finally:
+            video.close()
+
     def test_pause_property_reflects_core(self) -> None:
         video = MPVVideo(wid=1)
         try:

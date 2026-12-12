@@ -216,6 +216,11 @@ class MPVVideo:
         base: dict = {
             "ytdl": True,
             "keep_open": False,
+            # El ASS define fuente, tamaño, color y sombra. Si mpv tiene
+            # configurado sub-ass-override=force/strip, el texto pierde todo.
+            "sub_ass_override": "no",
+            "sub_auto": False,
+            "sub_visibility": True,
             # En una ventana propia se dejan los atajos de mpv (ESC/q cierran).
             # Incrustado el teclado lo maneja wx para no perder el foco.
             "input_default_bindings": not embedded,
@@ -279,6 +284,12 @@ class MPVVideo:
                 self.core.loop_file = "inf" if loop else "no"
             with contextlib.suppress(Exception):
                 self.core.mute = muted
+            with contextlib.suppress(Exception):
+                self.core.sub_ass_override = "no"
+            with contextlib.suppress(Exception):
+                self.core.sub_scale = 1.0
+            with contextlib.suppress(Exception):
+                self.core.sub_visibility = True
             with contextlib.suppress(Exception):
                 self.core.command("sub-remove")
             self.core.pause = False
