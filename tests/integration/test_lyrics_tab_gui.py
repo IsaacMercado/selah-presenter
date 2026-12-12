@@ -179,6 +179,28 @@ class LyricsTabGuiTest(unittest.TestCase):
             dc.SelectObject(self.wx.NullBitmap)
             panel.Destroy()
 
+    def test_preview_uses_a_16_9_stage(self) -> None:
+        panel = self.TextPanel(self.frame)
+        panel.SetSize((640, 640))
+        panel.set_stage_aspect(16 / 9)
+        panel.set_text("Título", "Cuerpo")
+        x, y, width, height = panel._stage_rect(640, 640)
+        self.assertEqual(x, 0)
+        self.assertGreater(y, 0)
+        self.assertEqual((width, height), (640, 360))
+        dc = self.wx.MemoryDC(self.wx.Bitmap(640, 640))
+        try:
+            layout = panel._ensure_layout(dc, width, height)
+            self.assertIsNotNone(layout)
+            dc.SetFont(layout.body_font)
+            self.assertLessEqual(
+                abs(dc.GetTextExtent("Ag")[1] - panel._style.scaled_body_size(height)),
+                2,
+            )
+        finally:
+            dc.SelectObject(self.wx.NullBitmap)
+            panel.Destroy()
+
 
 if __name__ == "__main__":
     unittest.main()

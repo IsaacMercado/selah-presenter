@@ -63,7 +63,8 @@ class LyricsTab(wx.Panel):
         preview_box = wx.StaticBoxSizer(wx.VERTICAL, right, "Vista previa")
         self.preview = TextPanel(preview_box.GetStaticBox())
         self.preview.SetMinSize((640, 360))
-        preview_box.Add(self.preview, 1, wx.EXPAND | wx.SHAPED | wx.ALL, 6)
+        self.preview.set_stage_aspect(16 / 9)
+        preview_box.Add(self.preview, 1, wx.EXPAND | wx.ALL, 6)
         right_sizer.Add(preview_box, 1, wx.EXPAND | wx.ALL, 6)
         hint = wx.StaticText(
             right,

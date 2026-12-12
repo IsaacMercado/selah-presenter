@@ -57,6 +57,7 @@ class TextPanel(wx.Panel):
         self._background: wx.Image | None = None
         self._background_bitmap: wx.Bitmap | None = None
         self._background_size: tuple[int, int] | None = None
+        self._stage_aspect: float | None = None
         self._layout_key: tuple[object, ...] | None = None
         self._layout: _TextLayout | None = None
         self.Bind(wx.EVT_PAINT, self._on_paint)
@@ -77,6 +78,14 @@ class TextPanel(wx.Panel):
 
     def set_background_image(self, image: wx.Image | None) -> None:
         self._background = image if image is not None and image.IsOk() else None
+        self._background_bitmap = None
+        self._background_size = None
+        self.Refresh(eraseBackground=False)
+
+    def set_stage_aspect(self, aspect: float | None) -> None:
+        """Limita el contenido a un rectángulo con esta relación de aspecto."""
+        self._stage_aspect = aspect if aspect and aspect > 0 else None
+        self._layout_key = None
         self._background_bitmap = None
         self._background_size = None
         self.Refresh(eraseBackground=False)
@@ -248,6 +257,19 @@ class TextPanel(wx.Panel):
         dc.SetTextForeground(color)
         dc.DrawText(text, x, y)
 
+    def _stage_rect(self, width: int, height: int) -> tuple[int, int, int, int]:
+        if self._stage_aspect is None or width <= 0 or height <= 0:
+            return (0, 0, width, height)
+        if width / height > self._stage_aspect:
+            stage_height = height
+            stage_width = round(height * self._stage_aspect)
+        else:
+            stage_width = width
+            stage_height = round(width / self._stage_aspect)
+        x = (width - stage_width) // 2
+        y = (height - stage_height) // 2
+        return (x, y, stage_width, stage_height)
+
     def _line_x(self, dc: wx.DC, text: str, layout: _TextLayout) -> int:
         if self._style.alignment == "left":
             return layout.left
@@ -262,22 +284,23 @@ class TextPanel(wx.Panel):
         dc.Clear()
 
         width, height = self.GetClientSize()
-        background = self._background_image(width, height)
+        stage_x, stage_y, stage_width, stage_height = self._stage_rect(width, height)
+        background = self._background_image(stage_width, stage_height)
         if background is not None:
-            dc.DrawBitmap(background, 0, 0, True)
+            dc.DrawBitmap(background, stage_x, stage_y, True)
 
-        layout = self._ensure_layout(dc, width, height)
+        layout = self._ensure_layout(dc, stage_width, stage_height)
         if layout is None:
             return
 
         color = wx.Colour(self._style.normalized_color())
-        outline = self._style.scaled_outline(height)
-        shadow = self._style.scaled_shadow(height)
-        y = max(10, (height - layout.total_height) // 2)
+        outline = self._style.scaled_outline(stage_height)
+        shadow = self._style.scaled_shadow(stage_height)
+        y = stage_y + max(10, (stage_height - layout.total_height) // 2)
 
         if self._title:
             dc.SetFont(layout.title_font)
-            x = self._line_x(dc, self._title, layout)
+            x = self._line_x(dc, self._title, layout) + stage_x
             self._draw_text(
                 dc,
                 self._title,
@@ -293,7 +316,7 @@ class TextPanel(wx.Panel):
         for line in layout.lines:
             if line:
                 dc.SetFont(layout.body_font)
-                x = self._line_x(dc, line, layout)
+                x = self._line_x(dc, line, layout) + stage_x
                 self._draw_text(
                     dc,
                     line,
